@@ -2,8 +2,6 @@
 
 Frontier deformation, threshold transfer regret, and drift-triggered recalibration in open-weight language model cascades.
 
-**Team:** Sankalp Arya, Aditya Chetan Thakar, Abhyuday Gupta, Shaurya Jain
-
 ## Overview
 
 The system under study is a two-model LLM cascade:
@@ -24,11 +22,18 @@ The threshold is calibrated on a source query distribution. The project studies 
 
 - **Frontier Deformation Area (FDA):** how far the shifted cost-accuracy curve departs from its source-calibrated counterpart.
 - **Threshold Transfer Regret (TTR):** accuracy lost purely by carrying the source threshold into the shifted setting.
-- **Safe Routing Envelope (SRE):** the shift severities and cost budgets within which the cascade still beats trivial always-escalate / never-escalate policies.
+- **Safe Routing Envelope (SRE):** the shift severities and cost budgets within which the cascade still beats trivial always-escalate / never-escalate policies (equivalently, random routing at equal cost).
+
+Full definitions, including NRQ and the exact RQ2 decomposition, are in [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md).
 
 ## Repository layout
 
 ```
 docs/
-  literature_review.pdf   Literature survey (15 papers) and research gap
+  literature_review.pdf            Literature survey (15 papers) and research gap
+  literature_review_addendum.md    Corrections, missing related work, revised D.2 text
+  METHODOLOGY.md                   Formal setup, metrics, decomposition, hypotheses
+  PROJECT_PLAN.md                  Scope, Kaggle compute plan, phases, next steps
 ```
+
+Start with [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md).
