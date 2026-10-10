@@ -97,9 +97,9 @@ All sizes are counts of unique questions after preprocessing; PopQA counts are a
 | Token counts | $n_{\text{prompt}}$, $n_s$, $n_L$ | integers | Both models |
 | Small-model correctness | $s(x)$ | $\{0,1\}$ | Grader |
 | Large-model correctness | $l(x)$ | $\{0,1\}$ | Grader |
-| Joint outcome | $z(x) = (s,l)$ | one of $(1,1), (1,0), (0,1), (0,0)$ | Derived |
+| Joint outcome | $o(x) = (s,l)$ | one of $(1,1), (1,0), (0,1), (0,0)$ | Derived |
 
-The joint outcome is the training target of the benefit probe: $(0,1)$ means escalation fixes an error and $(1,0)$ means escalation introduces one. Layer grids are pair-specific: for the optional replication pair the small model is Llama-3.2-1B-Instruct (16 layers, width 2,048) with the eight layers $\{2, 4, \dots, 16\}$, and the Qwen2.5-0.5B fallback (Section D.5) uses seven evenly spaced layers of its 24.
+The joint outcome is the training target of the benefit probe: $(0,1)$ means escalation fixes an error and $(1,0)$ means escalation introduces one. Layer grids are pair-specific: for the optional replication pair the small model is Llama-3.2-1B-Instruct (16 layers, width 2,048) with the eight layers $\{2, 4, \dots, 16\}$, and the Qwen2.5-0.5B fallback (Section D.5, width 896) uses seven evenly spaced layers of its 24, so feature dimensions are set per model.
 
 ### B.4 Preprocessing
 
@@ -114,7 +114,7 @@ The joint outcome is the training target of the benefit probe: $(0,1)$ means esc
 9. **Grade offline** after generation (Section C.1), so that the grader can be audited and revised without re-running either model.
 10. **Standardise features** per layer and pooling with the mean and standard deviation of the probe-training split only.
 
-Public benchmarks may overlap the models' pre-training data. This affects absolute accuracy but not the comparison across shift severities, which all use the same two models.
+Public benchmarks may overlap the models' pre-training data. Using fixed models makes the comparisons reproducible, but unequal benchmark exposure across TriviaQA, PopQA and the target datasets may affect both absolute performance and the measured changes under shift; the findings are conditional on these model–dataset pairs.
 
 ---
 
@@ -138,7 +138,7 @@ After generation, one teacher-forced forward pass of $f_s$ is run over the promp
 - **last answer token**: the state at position $p+a-1$;
 - **answer mean**: the mean of the states at positions $p$ to $p+a-1$.
 
-For an empty answer both answer poolings fall back to the last prompt token and the row is flagged. The same pass yields the log-probability of each answer token, read from the logits one position earlier (position $p+m-1$ scores answer token $m$), from which the mean and minimum are stored.
+The same pass yields the log-probability of each answer token: answer token $m = 0, \dots, a-1$ sits at position $p+m$ and is scored by the logits at position $p+m-1$. The mean and minimum over the $a$ tokens are stored. For an empty answer ($a = 0$) both answer poolings fall back to the last prompt token, the log-probability statistics are undefined, and the row is flagged; the log-probability baselines then assign it the maximum escalation score.
 
 *Why hidden states.* Internal activations encode whether a model's own answer is likely to be correct, often more reliably than its output probabilities [15], [16], [17]. They come from the small model's own computation; in this implementation they cost one additional teacher-forced pass, which is included in the cost reporting (C.4). Because probe robustness under shift depends on layer and pooling [1], both are varied rather than fixed.
 
@@ -193,7 +193,7 @@ searched over all achievable cuts (midpoints between consecutive distinct scores
 The **routing curve** $A_P(r)$, called the frontier for brevity, is the accuracy obtained by escalating the top-$r$ fraction of queries ranked by $v$, with exact ties broken by a fixed random order. It generalises the risk–coverage curve of selective classification [21] to two models. It is the score-ordered threshold path, not necessarily a Pareto frontier: where the next queries in score order are ones that escalation breaks, the curve decreases. Every threshold lands on a point of this curve, so the curve depends on the score ordering and the joint outcomes but not on the threshold, while the threshold decides only which point is used. This separates RQ1 (the curve) from threshold transport (the point). Metrics integrate the curve with the trapezoid rule on a 1,001-point grid of escalation rates, and the exact piecewise curve over all $n+1$ achievable rates is used to check that the grid resolution does not change any reported value beyond its third decimal. The reference curves on the same distribution are:
 $$A^{\text{rand}}(r) = a_s + r\,(a_L - a_s), \qquad A^{\text{orc}}(r) = a_s + \min(r, p_{01}) - \max\big(0,\, r - (1 - p_{10})\big),$$
 $$U^{\text{triv}}_\lambda = \max(a_s,\; a_L - \lambda), \qquad U^{\text{orc}}_\lambda = a_s + (1-\lambda)\,p_{01} \quad (0 < \lambda < 1).$$
-The oracle escalates the queries that escalation fixes first and those it breaks last. Because utility is linear in $r$, no random mixture of the trivial policies beats the better endpoint, so beating $U^{\text{triv}}$ is sufficient to beat random routing at the same escalation rate (the converse does not hold). Random routing and the oracle are benchmarks, not bounds that a learned router is guaranteed to respect; a poor router can fall below random routing.
+The oracle escalates the queries that escalation fixes first and those it breaks last. Because utility is linear in $r$, no random mixture of the trivial policies beats the better endpoint, so beating $U^{\text{triv}}$ is sufficient to beat random routing at the same escalation rate (the converse does not hold). The oracle is an upper bound: for the same paired outcomes, no router achieves higher accuracy at a given escalation rate, and none exceeds $U^{\text{orc}}_\lambda$. Random routing is a reference point, not a lower bound; a poor router can fall below it.
 
 ### C.7 Shift construction and measured severity
 
@@ -214,7 +214,7 @@ Fix $\lambda$ and write $U(\cdot)$ for $U_\lambda(\cdot)$. Three quantities are 
 - the **cross-fitted adaptation utility** $\tilde U^{\text{cf}}(\alpha)$: the mixture is split at random into halves, a threshold is learned on each half and evaluated on the other, and the result is averaged over five random half-splits. It is the held-out performance of a finite-sample re-tuning procedure, not a maximum.
 
 The **threshold transfer regret** is $\text{TTR}(\alpha) = \hat U^{\max}(\alpha) - U(t_S;P_\alpha) \ge 0$. The **held-out adaptation gain** $\text{AG}(\alpha) = \tilde U^{\text{cf}}(\alpha) - U(t_S;P_\alpha)$ can take either sign and is reported as computed, never clipped. With the headroom $H(\alpha) = U^{\text{orc}}(\alpha) - U^{\text{triv}}(\alpha)$ and the routing efficiency
-$$\eta(\alpha) = \frac{\hat U^{\max}(\alpha) - U^{\text{triv}}(\alpha)}{H(\alpha)} \in [0, 1]$$
+$$Q(\alpha) = \hat U^{\max}(\alpha) - U^{\text{triv}}(\alpha) \ge 0, \qquad \eta(\alpha) = \frac{Q(\alpha)}{H(\alpha)} \in [0, 1]$$
 (the empirical maximum includes $t = \pm\infty$, which give both trivial policies), the deployed loss $L(\alpha) = U(t_S;P_0) - U(t_S;P_\alpha)$ satisfies the exact accounting identity
 $$L(\alpha) = \Delta_{\text{cap}}(\alpha) + \Delta_{\text{head}}(\alpha) + \Delta_{\text{eff}}(\alpha) + \Delta_{\text{trans}}(\alpha),$$
 with
@@ -224,9 +224,9 @@ The identity follows from $U(t_S;P_\alpha) = U^{\text{triv}}(\alpha) + \eta(\alp
 
 The split between headroom and routing efficiency depends on the order in which $H$ and $\eta$ are changed. The headline uses the Shapley average [22] of the two orders:
 $$\Delta^{\text{Sh}}_{\text{head}} = \tfrac12\,(H_0 - H_\alpha)(\eta_0 + \eta_\alpha), \qquad \Delta^{\text{Sh}}_{\text{eff}} = \tfrac12\,(H_0 + H_\alpha)(\eta_0 - \eta_\alpha),$$
-which sum to $\eta_0 H_0 - \eta_\alpha H_\alpha$ exactly; both orders are reported in the appendix. The decomposition is an accounting of the loss, not a causal identification. Routing efficiency depends on the mix of joint outcomes as well as on the probe's ordering, so it is complemented by outcome-pair AUROCs (Section E.1), which compare only queries of two outcome classes and do not depend on their proportions. Miscalibration is not a separate accounting term, because for a fixed ordering the whole loss of a threshold rule is contained in TTR. Calibration error and score shift are tested as predictors of TTR, not assumed to be its cause: a correctness probe can stay calibrated while the large model's conditional accuracy changes.
+which sum to $\eta_0 H_0 - \eta_\alpha H_\alpha = Q(0) - Q(\alpha)$ exactly; both orders are reported in the appendix. The decomposition is an accounting of the loss, not a causal identification. Routing efficiency depends on the mix of joint outcomes as well as on the probe's ordering, so it is complemented by outcome-pair AUROCs (Section E.1), which compare only queries of two outcome classes and do not depend on their proportions. Miscalibration is not a separate accounting term, because for a fixed ordering the whole loss of a threshold rule is contained in TTR. Calibration error and score shift are tested as predictors of TTR, not assumed to be its cause: a correctness probe can stay calibrated while the large model's conditional accuracy changes.
 
-If $H(\alpha) = 0$ at either severity (the oracle cannot beat the better trivial policy), $\eta$ is undefined and only the combined term $\Delta_{\text{head}} + \Delta_{\text{eff}} = \eta_0 H_0 - \eta_\alpha H_\alpha$ is reported.
+$Q(\alpha)$, the routing gain of the best threshold over the better trivial policy, is defined even when $H(\alpha) = 0$. If $H = 0$ at either severity (the oracle cannot beat the better trivial policy), $\eta$ is undefined, the headroom/efficiency split is not reported, and only the combined term $\Delta_{\text{head}} + \Delta_{\text{eff}} = Q(0) - Q(\alpha)$ is reported; the rest of the identity is unchanged.
 
 ### C.9 Recalibration arms (RQ3)
 
@@ -239,7 +239,7 @@ For each severity, an **adaptation sample** of 1,000 queries (Family A) or 500 q
 | R2 Importance-weighted | 0 | re-tune $t$ on $\mathcal{D}_{\text{cal}}$ with density-ratio weights $w(x)$ (below) |
 | R3 Threshold re-tune | $k$ | $t = \arg\max_t U$ on the $k$ labelled queries (*adaptation-only*), or on $\mathcal{D}_{\text{cal}}$ together with the $k$ labelled target queries (*pooled*) |
 | R4 Benefit recalibration | $k$ | isotonic map $m: v \mapsto \mathbb{E}\left[\, l-s \;\middle|\; v \,\right]$ fitted on the pooled data; escalate iff $m(v) > \lambda$ |
-| R5 Probe refit | $k$ | refit the probe on probe-train plus the $k$ labelled queries; tune $t$ on out-of-fold scores (below) |
+| R5 Probe refit | $k$ | refit the probe on probe-train plus a fit half of the $k$ labelled queries; tune $t$ with that fixed probe on held-out calibration data (below) |
 | R6 Conformal risk control | $k$ | stretch goal [23], only with a loss shown to be monotone in the threshold |
 
 In the pooled variants a source query drawn into the budget is already part of $\mathcal{D}_{\text{cal}}$ and is not counted twice, and the newly labelled target queries are up-weighted so that they carry the same total weight as $\mathcal{D}_{\text{cal}}$.
@@ -250,7 +250,7 @@ clipped at its 99th percentile. The classifier is cross-fitted (each weight come
 
 R4's isotonic map is monotone, so it preserves the score ordering: it repairs threshold placement and the calibration that the rule "escalate iff $m(v) > \lambda$" relies on, but it cannot repair ordering. Scores outside the fitted range are mapped to the nearest boundary value, and tied scores share one fitted value. Whether isotonic recalibration [25] works with only 10 or 25 labels is treated as an empirical question.
 
-R5 must not fit and tune on the same labels. The $k$ labelled queries are split into two folds; each fold is scored by a probe refitted on probe-train plus the other fold; the threshold is tuned on these out-of-fold scores pooled with $\mathcal{D}_{\text{cal}}$; and the deployed probe is then refitted on probe-train plus all $k$ queries and used with that threshold. Because probe-train is always included, all four joint-outcome classes are present in every refit, however small $k$ is.
+R5 must never tune a threshold on a query its probe was trained on. The $k$ labelled queries are split at random into a *fit* half ($\lceil k/2 \rceil$ queries) and a *calibration* half. The probe is refitted once on probe-train plus the fit half and is not refitted again. Its threshold is then tuned on that fixed probe's scores over $\mathcal{D}_{\text{cal}}$, with every source query of the fit half removed, together with the calibration half (target queries up-weighted as above). At $\alpha = 0$ all $k$ queries come from $\mathcal{D}_{\text{cal}}$, so the fit half is removed from the threshold set and the separation still holds. The whole budget $k$ is charged, and its newly acquired target labels are counted as for the other arms. Class support is checked rather than assumed: the observed count of each joint-outcome class in every refit is reported, and a class absent from the training data (possible for the harmful class $(1,0)$, since gate G2 does not require $p_{10} > 0$) is assigned probability zero, so that $\hat p_{10} = 0$ in the benefit score.
 
 *Why these arms.* They are ordered by the information they use: nothing (R0), unlabelled traffic (R1, R2), and labels used to move the threshold (R3), recalibrate the scores (R4) or retrain the probe (R5). This shows which component needs repair and at what label cost.
 
@@ -266,7 +266,7 @@ and after every query a two-sided CUSUM [27] tracks the mean of the standardised
 $$G^{\text{+}}_i = \max(0,\, G^{\text{+}}_{i-1} + u_i - \kappa), \qquad G^{\text{−}}_i = \max(0,\, G^{\text{−}}_{i-1} - u_i - \kappa),$$
 signalling when $\max(G^{\text{+}}_i, G^{\text{−}}_i) > h$. An alarm from either detector requests labels for the next $k$ queries, after which the threshold is recalibrated as in the scheduled policy. The reference (distribution, mean and standard deviation) is initially $\mathcal{D}_{\text{cal}}$ and is reset after each update to the scores of the 500 queries served since the update; the detectors stay silent from the alarm until that new reference window is complete, and the CUSUM statistics restart at zero.
 
-The KS level, $\kappa$ and $h$ are calibrated jointly, before any target stream is generated, so that the combined "either detector" false-alarm rate is at most one per 10,000 queries on source-only streams resampled from $\mathcal{D}_{\text{cal}}$ (no labels are involved). The achieved rate is then validated on independent no-drift streams from the source-test pool and reported with an exact Poisson interval.
+The KS level, $\kappa$ and $h$ are calibrated jointly, before any target stream is generated, so that the combined "either detector" false-alarm rate is at most one per 10,000 queries on source-only streams resampled from $\mathcal{D}_{\text{cal}}$ (no labels are involved). The achieved rate is then validated on no-drift streams that use every source-test query exactly once: 5,000 queries in Family A and about 1,207 in Family B, each in 20 random orders. The rate is reported as alarms per 10,000 queries of exposure, which does not require a 10,000-query stream. Because the 20 orders reuse the same queries and detector windows overlap, the orders are dependent replicates: the spread across orders is reported, and a Poisson interval on the pooled count is given only as an approximation.
 
 *Why KS and CUSUM.* Both are label-free and monitor the quantity the threshold depends on, the score distribution. KS reacts to any change in its shape; CUSUM reacts quickly to persistent mean shifts. Two-sample tests on model outputs were among the most reliable detectors in the settings compared by Rabanser et al. [26]. Score monitoring has known blind spots: a change in the large model's conditional accuracy can leave the scores unchanged, and not every score change lowers utility. The streaming results measure how often these cases occur rather than assume them away.
 
@@ -285,7 +285,7 @@ The KS level, $\kappa$ and $h$ are calibrated jointly, before any target stream 
 | Target label pool | 1,000 per target | 500 per band | target side of adaptation samples (RQ3) | evaluation |
 | Target test | 4,000 per target | ≈2,353 per band | target side of mixtures and streams | any fitting before scoring |
 
-The probe never sees a calibration or test question, and the threshold is never tuned on a question used to train the probe. In the static analyses, evaluation queries are never used for fitting. In the streams, a test query's label is used for recalibration only after that query has been scored, and every query appears at most once per stream. No target question is used for any choice made before RQ3.
+The probe never sees a calibration or test question, and the threshold is never tuned on a question used to train the probe. In the static analyses, evaluation queries are never used for fitting. In the streams, a test query's label is used for recalibration only after that query has been scored, and every query appears at most once per stream. No target-test outcome informs any confirmatory choice. The pilot's feasibility and grader checks use target label-pool rows only, and their decisions are frozen before full generation (Section D.5).
 
 ### D.2 Validation approach
 
@@ -295,7 +295,7 @@ The probe never sees a calibration or test question, and the threshold is never 
 
 **Optimum versus adaptation.** TTR and the decomposition use the empirical maximum $\hat U^{\max}$ on 3,000 (Family A) or 1,200 (Family B) queries, a descriptive benchmark whose small-sample optimism is reported by comparing it with the cross-fitted adaptation utility $\tilde U^{\text{cf}}$. The held-out adaptation gain AG (Section C.8) is the corresponding policy comparison and may be negative.
 
-**Bootstrap.** Every static metric is given a 95% percentile interval from 1,000 bootstrap resamples [28]. These intervals are conditional on the fitted probe and on $t_S$, which are held fixed; they do not cover the variability of data splitting, probe fitting or generation. Resampling is stratified so that each resample keeps the mixture's exact source and target counts. Comparisons on the same queries (for example benefit versus correctness probe, or neighbouring severities, which share queries) use the same resampled identities. Quantities that involve re-tuning a threshold (AG, R3, R4) re-tune it inside each resample. For R5, whose refit is too costly to repeat 1,000 times, uncertainty combines the 20 label draws with the evaluation bootstrap.
+**Bootstrap.** Every static metric is given a 95% percentile interval from 1,000 bootstrap resamples [28]. These intervals are conditional on the fitted probe and on $t_S$, which are held fixed; they do not cover the variability of data splitting, probe fitting or generation. Resampling is stratified so that each resample keeps the mixture's exact source and target counts. Comparisons on the same queries (for example benefit versus correctness probe, or neighbouring severities, which share queries) use the same resampled identities. Quantities that involve re-tuning a threshold (AG, R3, R4) re-tune it inside each resample. For R5, whose refit is too costly to repeat 1,000 times, each of the 20 label draws is evaluated with 1,000 bootstrap resamples while its refitted probe and threshold are held fixed, and the interval is the 2.5th–97.5th percentile of the pooled 20,000 values, which reflects both label-draw and evaluation variability.
 
 **Grader validation.** In the pilot, 50 random answers per dataset are hand-labelled, which gives a coarse check with a Wilson 95% interval rather than a precise guarantee. In the final run two samples are labelled and reported separately: a random sample of 100 answers per dataset and model, which gives an unbiased estimate of grader accuracy, and every answer on which the exact and containment rules disagree, which characterises the containment rule's errors. Both false positives and false negatives are counted, with specific checks for negated answers and multiple guesses. The headline results are re-run with exact-match-only grading as a sensitivity check.
 
@@ -353,7 +353,7 @@ For the correctness probe the positive class is small-model error ($s = 0$); for
 $$\text{Precision} = \frac{\text{TP}}{n(v > t)}, \qquad \text{Recall} = \frac{\text{TP}}{n(s = 0,\ l = 1)}, \qquad F_1 = \frac{2\,\text{Precision}\cdot\text{Recall}}{\text{Precision} + \text{Recall}}.$$
 Precision is the fraction of paid escalations that fix an error and recall the fraction of fixable errors that are caught. The harmful-escalation rate $n(v > t,\ s = 1,\ l = 0) / n(v > t)$ is reported alongside, because escalation that breaks a correct answer is central to the cascade's value. These metrics are threshold-dependent and therefore show what the shifted threshold actually does, unlike AUROC; since the positive class is a minority (around $p_{01}$), plain decision accuracy would be dominated by the negatives and is not used for the probe.
 
-**Brier score.** For the correctness probe $\text{BS} = \frac1n \sum_i (\hat g_i - s_i)^2$; for the benefit probe the multiclass form $\frac1n \sum_i \sum_c (\hat p_{c,i} - \mathbb{1}[z_i = c])^2$ [29]. It is a proper scoring rule that rewards ordering and calibration jointly.
+**Brier score.** For the correctness probe $\text{BS} = \frac1n \sum_i (\hat g_i - s_i)^2$; for the benefit probe the multiclass form $\frac1n \sum_i \sum_c (\hat p_{c,i} - \mathbb{1}[o_i = c])^2$ [29]. It is a proper scoring rule that rewards ordering and calibration jointly.
 
 **Expected calibration error.** With $M = 15$ equal-width bins $B_m$ of the predicted probability [25],
 $$\text{ECE} = \sum_{m=1}^{M} \frac{\left|B_m\right|}{n}\,\left|\,\overline{y}(B_m) - \overline{p}(B_m)\,\right|,$$
@@ -387,7 +387,7 @@ reported for comparability and marked undefined when $\left|a_L - a_s\right| < 0
 $$\text{SRE} = \big\{(\alpha,\lambda) : \text{LCB}_{95}\big[\,U_\lambda(t;P_\alpha) - U^{\text{triv}}_\lambda(\alpha)\,\big] > 0\big\},$$
 computed for the frozen threshold and for every recalibration arm and shown as an $\alpha \times \lambda$ heatmap. The bounds are pointwise: each cell has 95% confidence on its own, and the set of cells is not a simultaneous 95% region. All cells are reported, and the summary $\alpha_{\max}(\lambda)$ is the largest safe prefix, the largest $\alpha$ such that every severity up to it is safe. Beating the trivial policies says where routing is worthwhile, not that the cascade's error rate is acceptable in absolute terms.
 
-**Undefined cases.** A metric is reported as undefined, never imputed, when its denominator vanishes: AUROC with a single class present; precision with no escalations; recall with no fixable errors; NRQ when the oracle and random curves coincide; $\eta$ when $H = 0$ (Section C.8); APGR under the rule above; the CUSUM when the reference scores have zero variance; and the recovery fraction under the rule in E.3.
+**Undefined cases.** A metric is reported as undefined, never imputed, when its denominator vanishes: AUROC with a single class present; precision with no escalations; recall with no fixable errors; $F_1$ whenever precision or recall is undefined ($F_1 = 0$ when both are defined and equal to zero); NRQ when the oracle and random curves coincide; $\eta$ when $H = 0$ (Section C.8); APGR under the rule above; the CUSUM when the reference scores have zero variance; and the recovery fraction under the rule in E.3.
 
 ### E.3 Recovery and streaming metrics
 

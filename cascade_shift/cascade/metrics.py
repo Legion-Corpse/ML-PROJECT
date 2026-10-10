@@ -187,7 +187,10 @@ def escalation_prf(s, l, v, t: float) -> dict[str, float]:
     tp = float(np.sum(esc & pos))
     prec = tp / esc.sum() if esc.sum() else float("nan")
     rec = tp / pos.sum() if pos.sum() else float("nan")
-    f1 = 2 * prec * rec / (prec + rec) if prec + rec > 0 else float("nan")
+    if np.isnan(prec) or np.isnan(rec):
+        f1 = float("nan")
+    else:
+        f1 = 2 * prec * rec / (prec + rec) if prec + rec > 0 else 0.0
     return {"precision": prec, "recall": rec, "f1": f1}
 
 

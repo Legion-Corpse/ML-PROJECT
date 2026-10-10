@@ -152,6 +152,9 @@ def test_escalation_prf():
     v = np.array([0.9, 0.1, 0.8, 0.0, 0.0])
     prf = M.escalation_prf(s, l, v, t=0.5)
     assert prf["precision"] == pytest.approx(0.5) and prf["recall"] == pytest.approx(0.5)
+    zero = M.escalation_prf(s, l, np.array([0.0, 0.0, 0.9, 0.0, 0.0]), t=0.5)  # escalates only a non-fixable query
+    assert zero["precision"] == 0 and zero["recall"] == 0 and zero["f1"] == 0
+    assert np.isnan(M.escalation_prf(s, l, v, t=1.0)["f1"])  # no escalations: precision undefined
 
 
 def test_sre_safe_for_good_probe_and_not_for_trivial_one():
