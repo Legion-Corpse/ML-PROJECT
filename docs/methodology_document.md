@@ -2,7 +2,7 @@
 
 **Methodology**
 
-[Name] · [Registration No.]
+Sankalp Arya (240905578) · Aditya Chetan Thakar (240905588) · Abhyuday Gupta (240905576) · Shaurya Jain (240905598)
 
 ---
 
@@ -24,6 +24,10 @@ Across all three questions two probe design factors are varied as controlled con
 
 The system has an online part, the cascade that answers a query, and an offline part, the evaluation loop that stresses the cascade with shift and repairs it. Because generation is deterministic, the online part is executed once per question on GPU and its outputs are stored; every experiment afterwards is a CPU simulation over the stored arrays.
 
+Figure 1 shows the online cascade for a single query; the table below lists every stage with its input, processing and output; Figure 2 shows the two-stage execution, in which generation runs once on GPU and every experiment is an offline simulation over the stored outputs.
+
+![Figure 1. Online cascade. The small model answers every query; a probe on its hidden states produces an escalation score $v(x)$, and only queries with $v(x) > t$ are re-answered by the large model.](figures/fig1_cascade.png){width=15.5cm}
+
 **Input → Processing → Output.**
 
 | Stage | Input | Processing | Output |
@@ -40,32 +44,7 @@ The system has an online part, the cascade that answers a query, and an offline 
 
 In the measurement study the large model is run on every question, not only on escalated ones, so that the outcome of escalation is known for any threshold. The cascade itself is then simulated exactly from the stored correctness labels.
 
-```
-ONLINE CASCADE (per query x)
------------------------------------------------------------------------
- question x --> small model f_s (greedy) --> answer f_s(x)
-                     |
-                     |  teacher-forced pass over prompt + answer
-                     v
-               hidden states h_{l,w}(x)   (7 layers x 3 poolings)
-                     |
-                     v
-               probe --> escalation score v(x)
-                     |
-                     v
-               v(x) > t ? --- no  --> ACCEPT:   final answer = f_s(x)
-                     |
-                     +------- yes --> ESCALATE: large model f_L
-                                                final answer = f_L(x)
-
-OFFLINE EVALUATION LOOP (stored outputs, CPU only)
------------------------------------------------------------------------
- stored (s, l, v, h) --> mixture shift P_alpha, alpha = 0, 0.1, ..., 1
-   --> frontier A_alpha(r), utility U_lambda(t)
-   --> metrics: FDA, NRQ, APGR, TTR, budget drift, SRE      (RQ1)
-   --> exact decomposition of deployed loss                 (RQ2)
-   --> recalibration arms R0-R5, drift detector --> new t   (RQ3)
-```
+![Figure 2. Execution and evaluation pipeline. Stage 1 runs both models once on every question and stores all routing-relevant outputs. Stage 2 fits the probe and source threshold, constructs graded mixture shift, and answers RQ1–RQ3; the recalibration arms of RQ3 feed a new threshold or refitted probe back into the cascade policy.](figures/fig2_evaluation.png){width=15.5cm}
 
 All computation runs on the Kaggle free tier (2 × NVIDIA T4, 16 GB each). Models are loaded in `float16` because the T4 has no bf16 support; the 7B model is split across both GPUs with `device_map="auto"`. Generation is written in resumable shards of 2,000 questions, and outputs are saved once as versioned datasets and never regenerated.
 
@@ -114,7 +93,7 @@ All sizes are counts of unique questions after preprocessing; PopQA counts are a
 | Small-model hidden states | $h_{\ell,\omega}(x)$ | 7 layers × 3 poolings × 1,536, fp16 (≈64.5 KB per question) | Teacher-forced pass of Qwen2.5-1.5B (28 layers, width 1,536) |
 | Layers | $\ell$ | $\{4, 8, 12, 16, 20, 24, 28\}$ | Index into the returned hidden-state tuple (0 = embeddings) |
 | Poolings | $\omega$ | last prompt token; last answer token; mean over answer tokens | Same forward pass |
-| Answer log-probabilities | $\bar{\ell}_s$, $\ell^{\min}_s$ | mean and minimum token log-probability, float | Small model |
+| Answer log-probabilities | $\ell^{\operatorname{mean}}_s$, $\ell^{\min}_s$ | mean and minimum token log-probability, float | Small model |
 | Token counts | $n_{\text{prompt}}$, $n_s$, $n_L$ | integers | Both models |
 | Small-model correctness | $s(x)$ | $\{0,1\}$ | Grader |
 | Large-model correctness | $l(x)$ | $\{0,1\}$ | Grader |
@@ -169,7 +148,11 @@ Let $\mathbf{z} \in \mathbb{R}^{d}$ be the standardised feature for one $(\ell,\
 $$\hat g(\mathbf{z}) = \sigma(\mathbf{w}^\top \mathbf{z} + b), \qquad \min_{\mathbf{w},b}\ \sum_{i} \text{CE}\big(s_i, \hat g(\mathbf{z}_i)\big) + \frac{1}{2C}\lVert \mathbf{w}\rVert_2^2,$$
 and the escalation score is $v(x) = 1 - \hat g(\mathbf{z})$, the estimated probability that the small model is wrong.
 
-**Benefit probe.** A four-class multinomial logistic regression over the joint outcome $c \in \{(1,1),(1,0),(0,1),(0,0)\}$, with the same penalty, gives $\hat p_c(\mathbf{z}) = \exp(\mathbf{w}_c^\top \mathbf{z} + b_c) / \sum_{c'} \exp(\mathbf{w}_{c'}^\top \mathbf{z} + b_{c'})$. The escalation score is
+**Benefit probe.** A four-class multinomial logistic regression over the joint outcome $c \in \{(1,1),(1,0),(0,1),(0,0)\}$, with the same penalty, gives
+
+$$\hat p_c(\mathbf{z}) = \frac{\exp(\mathbf{w}_c^\top \mathbf{z} + b_c)}{\sum_{c'} \exp(\mathbf{w}_{c'}^\top \mathbf{z} + b_{c'})}.$$
+
+The escalation score is
 $$v(x) = \hat p_{01}(\mathbf{z}) - \hat p_{10}(\mathbf{z}) \approx \mathbb{E}\left[\, l - s \;\middle|\; \mathbf{z} \,\right],$$
 the expected change in correctness if the query is escalated.
 
@@ -179,7 +162,7 @@ a threshold fixed by the cost alone. If the benefit probe stays calibrated on th
 
 *Why logistic regression.* It is cheap enough for the full grid of 7 layers × 3 poolings × 2 targets × 5 seeds, convex and therefore reproducible, outputs probabilities directly, and is the standard probe in prior work [1], [14]. A one-hidden-layer MLP is a secondary probe (extended scope).
 
-*Baselines without hidden states.* The mean and minimum token log-probability of the small model's answer, used as escalation scores ($v = -\bar\ell_s$ or $v = -\ell^{\min}_s$). They are the output-confidence signals that hidden-state probes claim to improve on. Semantic entropy from five samples per query [18] is a stretch baseline.
+*Baselines without hidden states.* The mean and minimum token log-probability of the small model's answer, used as escalation scores ($v = -\ell^{\operatorname{mean}}_s$ or $v = -\ell^{\min}_s$). They are the output-confidence signals that hidden-state probes claim to improve on. Semantic entropy from five samples per query [18] is a stretch baseline.
 
 ### C.4 Cascade policy, cost and utility
 
