@@ -45,20 +45,20 @@ Two operating modes are reported:
 | TriviaQA train subset (disjoint) | 5,000 | **source calibration** (choosing $t_S$) |
 | TriviaQA validation | 5,000 | source test |
 | NQ-Open (dev+test) | 5,000 → 1,000 label pool + 4,000 test | near target |
-| SciQ, asked open-form | 5,000 → 1,000 + 4,000 | domain target (science) |
+| SciQ, asked open-form (questions that need the options removed) | 5,000 → 1,000 + 4,000 | domain target (science) |
 | HotpotQA dev, questions only (yes/no answers excluded) | 5,000 → 1,000 + 4,000 | far target (multi-hop) |
 
 ### 2.2 Family B: difficulty shift (PopQA)
 PopQA (14,267 questions) records how popular each question's subject entity is (Wikipedia page views).
 
-- **Source:** the top 40% by popularity (~5,700 questions), split into 3,500 probe-train, 1,000 calibration and ~1,200 test.
+- **Source:** the top 40% by popularity (~5,700 questions), split into 3,000 probe-train, 500 probe-validation, 1,000 calibration and ~1,200 test.
 - **Targets:** the remaining 60%, split into three popularity bands T1 > T2 > T3 (~2,850 each). Each band has a 500-question label pool; the rest is test.
 - **Confound:** popularity is correlated with relation type. Run a relation-stratified variant to control for it, where each band is resampled to match the source relation mix.
 
 ### 2.3 Graded shift
 **Pre-registered:** for target $T$, the test distribution at severity $\alpha$ is the mixture
 $$P_\alpha = (1-\alpha)\,P_S + \alpha\,P_T,\qquad \alpha \in \{0, 0.1, \dots, 1\}.$$
-Each mixture is built as a fixed set of 3,000 queries, drawn from the source-test and target-test pools with a seed. Family B is also reported over its natural bands (T1 → T3).
+Each mixture is a fixed set of 3,000 queries in Family A and 1,200 in Family B (bounded by the PopQA source-test pool), drawn without replacement as nested prefixes of one permutation per pool and seed. Family B is also reported over its natural bands (T1 → T3).
 
 **Measured severity.** Train a logistic domain classifier on PCA-reduced $h(x)$ to separate source-test from $P_\alpha$, and use its held-out AUROC $S(\alpha)\in[0.5,1]$ as the severity. This is the common x-axis when comparing across families.
 
@@ -188,7 +188,7 @@ A **label** is one target query on which both models have been run and graded. E
 - **Large model:** stores the answer, correctness and token counts only.
 
 ## 9. Statistical protocol
-- 5 seeds over data splits and probe training.
+- Data splits are assigned once from a fixed master seed. 5 seeds then vary mixture sampling, label draws and probe fitting.
 - 1,000-sample bootstrap over test queries for every metric, reporting 95% percentile confidence intervals. The SRE uses the lower bound.
 - Paired bootstrap for within-query comparisons (e.g. benefit vs correctness probe).
 - Headline settings are fixed in this document. Everything else is reported in full in the appendix, with no selective reporting.

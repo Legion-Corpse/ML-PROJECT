@@ -10,7 +10,7 @@
 
 A two-model cascade lets a small language model answer every query and escalates a query to a larger model only when a lightweight probe, reading the small model's hidden states, assigns it a score above a threshold. That threshold is a single scalar fitted on a sample of one query distribution, yet the probe's scores are a function of the queries, so when the deployment distribution moves the scores move with it and the same threshold can land on a different point of the accuracy–cost trade-off. Studies of uncertainty under dataset shift, including hidden-state probes, judge the uncertainty signal by its own ranking and calibration metrics [1], [2]; the closest decision-level precedent calibrates a single model's abstention threshold on one question-answering domain and tests it on others [3]; and LLM routers are reported at fixed operating points on fixed benchmarks [4], [5]. No study has yet measured how the full accuracy–cost frontier of a hidden-state cascade deforms as shift grows, which part of the deployed loss comes from the models, the probe's ranking or the threshold, or how many target labels are needed to recover it.
 
-The project closes this gap with a controlled measurement study. Both models are run once on about 60,000 closed-book questions, and every quantity needed for routing (answers, correctness, hidden states, token log-probabilities) is stored. Shift is then constructed offline as a mixture of a source and a target distribution with a severity $\alpha$ that is set exactly, which converts a benchmark-to-benchmark comparison into a dose–response curve. On each mixture the complete frontier is computed, the deployed loss is split by an exact identity into capability, ranking and threshold-transport terms, and recalibration strategies are compared at fixed label budgets. The three research questions are:
+The project closes this gap with a controlled measurement study. Both models are run once on nearly 60,000 closed-book questions, and every quantity needed for routing (answers, correctness, hidden states, token log-probabilities) is stored. Shift is then constructed offline as a mixture of a source and a target distribution with a severity $\alpha$ that is set exactly, which converts a benchmark-to-benchmark comparison into a dose–response curve. On each mixture the complete frontier is computed, the deployed loss is split by an exact identity into capability, ranking and threshold-transport terms, and recalibration strategies are compared at fixed label budgets. The three research questions are:
 
 - **RQ1 (frontier stability under shift).** How does the full accuracy–cost frontier of the cascade change as query shift increases, beyond AUROC or accuracy at a single operating point?
 - **RQ2 (failure attribution).** Is the degradation driven by changes in small or large model capability, by loss of probe ranking quality, by score miscalibration, or by transport error in the source-calibrated threshold?
@@ -114,8 +114,8 @@ All sizes are counts of unique questions after preprocessing; PopQA counts are a
 | Small-model hidden states | $h_{\ell,\omega}(x)$ | 7 layers × 3 poolings × 1,536, fp16 (≈64.5 KB per question) | Teacher-forced pass of Qwen2.5-1.5B (28 layers, width 1,536) |
 | Layers | $\ell$ | $\{4, 8, 12, 16, 20, 24, 28\}$ | Index into the returned hidden-state tuple (0 = embeddings) |
 | Poolings | $\omega$ | last prompt token; last answer token; mean over answer tokens | Same forward pass |
-| Answer log-probabilities | $\bar{\ell}_s,\ \ell^{\min}_s$ | mean and minimum token log-probability, float | Small model |
-| Token counts | $n_{\text{prompt}}, n_s, n_L$ | integers | Both models |
+| Answer log-probabilities | $\bar{\ell}_s$, $\ell^{\min}_s$ | mean and minimum token log-probability, float | Small model |
+| Token counts | $n_{\text{prompt}}$, $n_s$, $n_L$ | integers | Both models |
 | Small-model correctness | $s(x)$ | $\{0,1\}$ | Grader |
 | Large-model correctness | $l(x)$ | $\{0,1\}$ | Grader |
 | Joint outcome | $z(x) = (s,l)$ | one of $(1,1), (1,0), (0,1), (0,0)$ | Derived |
@@ -125,7 +125,7 @@ The joint outcome is the training target of the benefit probe: $(0,1)$ means esc
 ### B.4 Preprocessing
 
 1. **Load** each dataset from the Hugging Face hub and map it to one schema (identifier, dataset, original split, question, answer aliases, popularity, relation). Alias lists are de-duplicated and rows without any gold answer are dropped.
-2. **Exclude closed-book yes/no questions** from HotpotQA (gold answer "yes" or "no"). Without the supporting passages such questions are close to a coin flip and would inject label noise unrelated to knowledge.
+2. **Exclude closed-book yes/no questions** from HotpotQA (gold answer "yes" or "no"). Without the supporting passages such questions are close to a coin flip and would inject label noise unrelated to knowledge. Likewise, SciQ questions that only make sense with their multiple-choice options visible (containing "of the following", "of these", "following is/are" or "above") are removed, since they are unanswerable when asked open-form.
 3. **Normalise question text** with the grader's normaliser (Unicode accent folding, lower-casing, punctuation and article removal, whitespace collapsing).
 4. **De-duplicate** questions within each dataset by normalised text, keeping the first occurrence in identifier order.
 5. **Remove exemplar collisions.** The prompt uses five hand-written generic question–answer pairs that are not drawn from any dataset (Section C.1). Any dataset question whose normalised text equals an exemplar question is removed, so no evaluation question appears in its own prompt.
@@ -165,16 +165,16 @@ The same pass yields the log-probability of each answer token, from which the me
 
 Let $\mathbf{z} \in \mathbb{R}^{d}$ be the standardised feature for one $(\ell,\omega)$, with $d = 1{,}536$.
 
-**Correctness probe.** A binary L2-regularised logistic regression estimates $P(s=1 \,|\, \mathbf{z})$:
+**Correctness probe.** A binary L2-regularised logistic regression estimates $P\left(s=1 \;\middle|\; \mathbf{z}\right)$:
 $$\hat g(\mathbf{z}) = \sigma(\mathbf{w}^\top \mathbf{z} + b), \qquad \min_{\mathbf{w},b}\ \sum_{i} \text{CE}\big(s_i, \hat g(\mathbf{z}_i)\big) + \frac{1}{2C}\lVert \mathbf{w}\rVert_2^2,$$
 and the escalation score is $v(x) = 1 - \hat g(\mathbf{z})$, the estimated probability that the small model is wrong.
 
 **Benefit probe.** A four-class multinomial logistic regression over the joint outcome $c \in \{(1,1),(1,0),(0,1),(0,0)\}$, with the same penalty, gives $\hat p_c(\mathbf{z}) = \exp(\mathbf{w}_c^\top \mathbf{z} + b_c) / \sum_{c'} \exp(\mathbf{w}_{c'}^\top \mathbf{z} + b_{c'})$. The escalation score is
-$$v(x) = \hat p_{01}(\mathbf{z}) - \hat p_{10}(\mathbf{z}) \approx \mathbb{E}[\,l - s \,|\, \mathbf{z}\,],$$
+$$v(x) = \hat p_{01}(\mathbf{z}) - \hat p_{10}(\mathbf{z}) \approx \mathbb{E}\left[\, l - s \;\middle|\; \mathbf{z} \,\right],$$
 the expected change in correctness if the query is escalated.
 
 *Why a benefit target.* A low correctness score says the small model is likely wrong, not that the large model is likely right; when both fail, escalation costs money and gains nothing. Cascade deferral theory shows that the optimal rule depends on the paired outcome of both models [16], [17]. The benefit probe needs no extra GPU time because both models answer every question in this study. It also has a property that matters under shift: escalating $x$ changes utility (C.4) by $l(x) - s(x) - \lambda$, so the Bayes-optimal rule is
-$$\text{escalate } x \iff \mathbb{E}[\,l - s \,|\, \mathbf{z}\,] > \lambda,$$
+$$\text{escalate } x \iff \mathbb{E}\left[\, l - s \;\middle|\; \mathbf{z} \,\right] > \lambda,$$
 a threshold fixed by the cost alone. If the benefit probe stays calibrated on the target distribution, the threshold $\lambda$ remains correct there without re-tuning.
 
 *Why logistic regression.* It is cheap enough for the full grid of 7 layers × 3 poolings × 2 targets × 5 seeds, convex and therefore reproducible, outputs probabilities directly, and is the standard probe in prior work [1], [14]. A one-hidden-layer MLP is a secondary probe (extended scope).
@@ -222,9 +222,9 @@ Each mixture is a fixed set of 3,000 queries in Family A and 1,200 in Family B, 
 
 ### C.8 Failure decomposition (RQ2)
 
-Fix $\lambda$ and write $U(\cdot)$ for $U_\lambda(\cdot)$. Define the best achievable utility with a re-tuned threshold $U^{\ast}(\alpha) = \max_t U(t;P_\alpha)$, the **threshold transfer regret** $\text{TTR}(\alpha) = U^{\ast}(\alpha) - U(t_S;P_\alpha)$, the headroom $H(\alpha) = U^{\text{orc}}(\alpha) - U^{\text{triv}}(\alpha)$, and the routing efficiency
-$$\eta(\alpha) = \frac{U^{\ast}(\alpha) - U^{\text{triv}}(\alpha)}{H(\alpha)}.$$
-$\eta$ lies in $[0,1]$ in population because $t = \pm\infty$ recovers both trivial policies; with the cross-fitted $U^{\ast}$ of Section D.2 it can fall slightly below zero from estimation noise and is reported as computed. The deployed loss $L(\alpha) = U(t_S;P_0) - U(t_S;P_\alpha)$ then decomposes exactly as
+Fix $\lambda$ and write $U(\cdot)$ for $U_\lambda(\cdot)$. Define the best achievable utility with a re-tuned threshold $U^{\text{*}}(\alpha) = \max_t U(t;P_\alpha)$, the **threshold transfer regret** $\text{TTR}(\alpha) = U^{\text{*}}(\alpha) - U(t_S;P_\alpha)$, the headroom $H(\alpha) = U^{\text{orc}}(\alpha) - U^{\text{triv}}(\alpha)$, and the routing efficiency
+$$\eta(\alpha) = \frac{U^{\text{*}}(\alpha) - U^{\text{triv}}(\alpha)}{H(\alpha)}.$$
+$\eta$ lies in $[0,1]$ in population because $t = \pm\infty$ recovers both trivial policies; with the cross-fitted $U^{\text{*}}$ of Section D.2 it can fall slightly below zero from estimation noise and is reported as computed. The deployed loss $L(\alpha) = U(t_S;P_0) - U(t_S;P_\alpha)$ then decomposes exactly as
 $$L(\alpha) = \Delta_{\text{marg}}(\alpha) + \Delta_{\text{comp}}(\alpha) + \Delta_{\text{rank}}(\alpha) + \Delta_{\text{trans}}(\alpha),$$
 with
 $$\Delta_{\text{marg}} = U^{\text{triv}}(0) - U^{\text{triv}}(\alpha), \qquad \Delta_{\text{comp}} = \big(H(0)-H(\alpha)\big)\,\eta(0),$$
@@ -246,7 +246,7 @@ A **label** is one target query on which both models have been run and graded; i
 | R1 Quantile-preserve | 0 | $t$ = the $(1-r_S)$-quantile of $v$ on the unlabelled adaptation sample, where $r_S = r(t_S;\mathcal{D}_{\text{cal}})$ |
 | R2 Importance-weighted | 0 | re-tune $t$ on the source calibration set weighted by $w(x) = \hat p(x)/(1-\hat p(x))$ |
 | R3 Threshold re-tune | $k$ | $t = \arg\max_t U$ on the $k$ labels (pure-target) or on the $k$ labels pooled with $\mathcal{D}_{\text{cal}}$ |
-| R4 Benefit recalibration | $k$ | isotonic map $m: v \mapsto \mathbb{E}[l-s \,|\, v]$; escalate iff $m(v) > \lambda$ |
+| R4 Benefit recalibration | $k$ | isotonic map $m: v \mapsto \mathbb{E}\left[\, l-s \;\middle|\; v \,\right]$; escalate iff $m(v) > \lambda$ |
 | R5 Probe refit | $k$ | retrain the probe on probe-train plus the $k$ labels, then re-tune $t$ as in R3 (pooled) |
 | R6 Conformal risk control | $k$ | stretch goal [21] |
 
@@ -260,10 +260,10 @@ Streams of 20,000 queries are sampled with replacement from the source-test and 
 
 - **Scheduled:** recalibrate with R3 or R4 every $M$ queries, using $k$ labels.
 - **Drift-triggered:** two detectors run on the score stream $v_1, v_2, \dots$ [24]. A two-sample Kolmogorov–Smirnov test compares the most recent window of 500 scores with the source reference distribution $F_S$ (the source calibration scores),
-$$D = \sup_u \big|\hat F_{\text{win}}(u) - F_S(u)\big|,$$
+$$D = \text{sup}_u \left|\hat F_{\text{win}}(u) - F_S(u)\right|,$$
 and a two-sided CUSUM [25] tracks the mean of the standardised score $u_i = (v_i - \mu_S)/\sigma_S$:
-$$G^+_i = \max(0,\, G^+_{i-1} + u_i - \kappa), \qquad G^-_i = \max(0,\, G^-_{i-1} - u_i - \kappa),$$
-raising an alarm when $\max(G^+_i, G^-_i) > h$. On an alarm from either detector, the next $k$ queries are labelled, the threshold is recalibrated with R3 or R4, and the reference is reset to the most recent window.
+$$G^{\text{+}}_i = \max(0,\, G^{\text{+}}_{i-1} + u_i - \kappa), \qquad G^{\text{−}}_i = \max(0,\, G^{\text{−}}_{i-1} - u_i - \kappa),$$
+raising an alarm when $\max(G^{\text{+}}_i, G^{\text{−}}_i) > h$. On an alarm from either detector, the next $k$ queries are labelled, the threshold is recalibrated with R3 or R4, and the reference is reset to the most recent window.
 
 The KS level, $\kappa$ and $h$ are set before any target stream is generated, on a source-only stream built from source calibration scores, so that the nominal false-alarm rate is at most one per 10,000 queries. The values of $\alpha_1$, $M$ and $k$ are fixed in the configuration before the streams are run, and a small grid of $(M, k)$ is evaluated to trace the regret–labels trade-off.
 
@@ -292,7 +292,7 @@ The probe never sees a calibration or test question, and the threshold is never 
 
 **Seeds.** Five seeds (0–4) vary the mixture draws, the label draws and the probe fitting (subsample order and MLP initialisation). The question-to-split assignment is fixed by the master seed so that generation runs once. Every reported quantity is a mean over the five seeds with its spread.
 
-**Cross-fitted optimum.** $U^{\ast}(\alpha)$ is the utility of the best threshold on the evaluation mixture itself, which is optimistic if tuned and evaluated on the same queries. It is therefore computed by 2-fold cross-fitting: the mixture is split at random into halves, the threshold tuned on one half is evaluated on the other and vice versa, the two results are combined, and this is averaged over five random half-splits. TTR is then an honest regret rather than an artefact of overfitting.
+**Cross-fitted optimum.** $U^{\text{*}}(\alpha)$ is the utility of the best threshold on the evaluation mixture itself, which is optimistic if tuned and evaluated on the same queries. It is therefore computed by 2-fold cross-fitting: the mixture is split at random into halves, the threshold tuned on one half is evaluated on the other and vice versa, the two results are combined, and this is averaged over five random half-splits. TTR is then an honest regret rather than an artefact of overfitting.
 
 **Bootstrap.** Every metric is given a 95% percentile confidence interval from 1,000 bootstrap resamples of the test queries in the mixture [26], with $t_S$ held fixed. Within-query comparisons (for example benefit versus correctness probe on the same mixture) use the paired bootstrap. The Safe Routing Envelope uses the lower bound.
 
@@ -338,18 +338,18 @@ Metrics are reported at three levels: the probe as a classifier, the cascade as 
 
 ### E.1 Probe-level classification metrics
 
-**AUROC.** For a positive class $\mathcal{P}$ and negative class $\mathcal{N}$,
-$$\text{AUROC} = P\big(v(x) > v(x')\big) + \tfrac12 P\big(v(x) = v(x')\big), \qquad x \in \mathcal{P},\ x' \in \mathcal{N}.$$
+**AUROC.** For a set $Q_1$ of positive and $Q_0$ of negative queries,
+$$\text{AUROC} = \Pr\big(v(x) > v(x')\big) + \tfrac12 \Pr\big(v(x) = v(x')\big), \qquad x \in Q_1,\ x' \in Q_0.$$
 For the correctness probe the positive class is small-model error ($s = 0$); for the benefit probe it is "escalation helps" ($s = 0, l = 1$). Both probes are also scored on the "escalation helps" class for a like-for-like comparison. AUROC is threshold-free and insensitive to class balance, which makes it the right measure of ranking quality, but it is invariant to any monotone transformation of the scores. A uniform shift of all scores leaves AUROC unchanged while moving every query across a fixed threshold, so AUROC alone cannot detect threshold transport (hypothesis H2).
 
-**Precision, recall and F1 of the escalation decision.** At the deployed threshold, with "escalation helps" as the positive class, $\text{TP} = \#\{v > t,\ s = 0,\ l = 1\}$:
-$$\text{Precision} = \frac{\text{TP}}{\#\{v > t\}}, \qquad \text{Recall} = \frac{\text{TP}}{\#\{s = 0,\ l = 1\}}, \qquad F_1 = \frac{2\,\text{Precision}\cdot\text{Recall}}{\text{Precision} + \text{Recall}}.$$
-Precision is the fraction of paid escalations that fix an error and recall the fraction of fixable errors that are caught. The harmful-escalation rate $\#\{v > t,\ s = 1,\ l = 0\} / \#\{v > t\}$ is reported alongside. These are threshold-dependent and therefore show what the shifted threshold actually does, unlike AUROC; since the positive class is a minority (around $p_{01}$), plain decision accuracy would be dominated by the negatives and is not used for the probe.
+**Precision, recall and F1 of the escalation decision.** At the deployed threshold, with "escalation helps" as the positive class and $n(\cdot)$ the number of queries satisfying its argument, $\text{TP} = n(v > t,\ s = 0,\ l = 1)$:
+$$\text{Precision} = \frac{\text{TP}}{n(v > t)}, \qquad \text{Recall} = \frac{\text{TP}}{n(s = 0,\ l = 1)}, \qquad F_1 = \frac{2\,\text{Precision}\cdot\text{Recall}}{\text{Precision} + \text{Recall}}.$$
+Precision is the fraction of paid escalations that fix an error and recall the fraction of fixable errors that are caught. The harmful-escalation rate $n(v > t,\ s = 1,\ l = 0) / n(v > t)$ is reported alongside. These are threshold-dependent and therefore show what the shifted threshold actually does, unlike AUROC; since the positive class is a minority (around $p_{01}$), plain decision accuracy would be dominated by the negatives and is not used for the probe.
 
 **Brier score.** For the correctness probe $\text{BS} = \frac1n \sum_i (\hat g_i - s_i)^2$; for the benefit probe the multiclass form $\frac1n \sum_i \sum_c (\hat p_{c,i} - \mathbb{1}[z_i = c])^2$ [27]. It is a proper scoring rule that rewards ranking and calibration jointly.
 
 **Expected calibration error.** With $M = 15$ equal-width bins $B_m$ of the predicted probability [23],
-$$\text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{n}\,\big|\,\overline{y}(B_m) - \overline{p}(B_m)\,\big|,$$
+$$\text{ECE} = \sum_{m=1}^{M} \frac{\left|B_m\right|}{n}\,\left|\,\overline{y}(B_m) - \overline{p}(B_m)\,\right|,$$
 where $\overline{y}$ is the observed frequency and $\overline{p}$ the mean prediction in the bin. For the benefit probe the same formula is applied to $v$ against the realised $l - s$ on $[-1, 1]$, which measures exactly the calibration that the rule "escalate iff $v > \lambda$" depends on. Calibration is the mechanism of threshold transport, so ECE is tracked against $\alpha$ and tested as a predictor of TTR.
 
 ### E.2 System-level metrics
@@ -366,9 +366,9 @@ Because both references move with $\alpha$, $\Delta\text{NRQ}$ isolates the part
 
 **Average Performance Gap Recovered.** As defined for RouteLLM [4],
 $$\text{APGR}(\alpha) = \int_0^1 \frac{A_\alpha(r) - a_s}{a_L - a_s}\,dr,$$
-reported for comparability and marked undefined when $|a_L - a_s| < 0.03$. It is not used as a primary metric: random routing scores exactly 0.5, and its denominator shrinks exactly when shift narrows the gap between the models.
+reported for comparability and marked undefined when $\left|a_L - a_s\right| < 0.03$. It is not used as a primary metric: random routing scores exactly 0.5, and its denominator shrinks exactly when shift narrows the gap between the models.
 
-**Threshold Transfer Regret.** $\text{TTR}_\lambda(\alpha) = U^{\ast}_\lambda(\alpha) - U_\lambda(t_S;P_\alpha) \ge 0$ with cross-fitted $U^{\ast}$, and the excess $\text{TTR}(\alpha) - \text{TTR}(0)$. It is the utility lost purely by carrying the source threshold to the shifted distribution, measured in the units of the objective.
+**Threshold Transfer Regret.** $\text{TTR}_\lambda(\alpha) = U^{\text{*}}_\lambda(\alpha) - U_\lambda(t_S;P_\alpha) \ge 0$ with cross-fitted $U^{\text{*}}$, and the excess $\text{TTR}(\alpha) - \text{TTR}(0)$. It is the utility lost purely by carrying the source threshold to the shifted distribution, measured in the units of the objective.
 
 **Budget drift.** $\Delta r_B(\alpha) = r(t_S^B;P_\alpha) - B$, the amount by which a budget-calibrated cascade overspends or underspends.
 
@@ -383,13 +383,13 @@ computed for the frozen threshold and for every recalibration arm, shown as an $
 ### E.3 Recovery and streaming metrics
 
 **Recovery fraction.**
-$$\rho = \frac{U_{\text{arm}} - U_{\text{R0}}}{U^{\ast}(\alpha) - U_{\text{R0}}},$$
+$$\rho = \frac{U_{\text{arm}} - U_{\text{R0}}}{U^{\text{*}}(\alpha) - U_{\text{R0}}},$$
 averaged over the 20 label draws. A value of 1 means the arm recovers all of the transport loss; R5 can exceed 1 because a refit can also recover ranking loss.
 
 **Labels-to-recovery.** $k_{90}(\alpha) = \min\{k : \overline{\rho}(k) \ge 0.9\}$, the label budget at which an arm reaches 90% recovery. Since each label is one large-model call, $k_{90}$ is directly a cost.
 
 **Cumulative regret.** Over a stream with severity $\alpha_i$ at step $i$ and threshold $t_i$ in force,
-$$\text{Reg}(T) = \sum_{i=1}^{T} \Big[\,U^{\ast}_\lambda(\alpha_i) - U_\lambda(t_i;P_{\alpha_i})\,\Big],$$
+$$\text{Reg}(T) = \sum_{i=1}^{T} \Big[\,U^{\text{*}}_\lambda(\alpha_i) - U_\lambda(t_i;P_{\alpha_i})\,\Big],$$
 where utilities are evaluated on the corresponding mixture so that regret measures the policy rather than sampling noise.
 
 **Labels used, detection delay and false alarms.** Total labels consumed over the stream; the number of queries between drift onset and the first alarm; and alarms per 10,000 queries on the no-drift stream. Policies are compared on the Pareto curve of regret against labels used, which is the trade-off a deployment actually faces.

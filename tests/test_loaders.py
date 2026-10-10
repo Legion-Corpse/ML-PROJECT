@@ -56,3 +56,11 @@ def test_rows_without_answers_are_dropped():
 def test_missing_field_raises_schema_error_naming_available_fields():
     with pytest.raises(SchemaError, match="available"):
         convert_sciq([{"question": "q", "answer": "a"}], "train")
+
+
+def test_sciq_drops_questions_that_need_the_options():
+    rows = [{"question": "Which of the following is a mammal?", "correct_answer": "whale"},
+            {"question": "What organelle produces energy?", "correct_answer": "mitochondria"},
+            {"question": "All of the above describe what process?", "correct_answer": "x"}]
+    df = convert_sciq(rows, "train")
+    assert df["qid"].tolist() == ["sciq:train-1"]

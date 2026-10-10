@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections.abc import Iterable, Mapping
 
 import pandas as pd
@@ -69,6 +70,10 @@ def convert_nq_open(rows: Iterable[Mapping], split: str) -> pd.DataFrame:
     return _frame(recs)
 
 
+# Questions that only make sense with the multiple-choice options shown; asked open-form they are unanswerable.
+_SCIQ_NEEDS_OPTIONS = re.compile(r"\b(?:of the following|of these|following (?:is|are)|above)\b", re.IGNORECASE)
+
+
 def convert_sciq(rows: Iterable[Mapping], split: str) -> pd.DataFrame:
     recs = [
         dict(qid=f"sciq:{split}-{i}", dataset="sciq", orig_split=split,
@@ -76,7 +81,8 @@ def convert_sciq(rows: Iterable[Mapping], split: str) -> pd.DataFrame:
              popularity=math.nan, relation=None)
         for i, r in enumerate(rows)
     ]
-    return _frame(recs)
+    df = _frame(recs)
+    return df[~df["question"].str.contains(_SCIQ_NEEDS_OPTIONS)].reset_index(drop=True)
 
 
 def convert_hotpotqa(rows: Iterable[Mapping], split: str) -> pd.DataFrame:
