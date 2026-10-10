@@ -104,11 +104,14 @@ def budget_threshold(v, budget: float) -> float:
     return float(np.quantile(np.asarray(v, dtype=float), 1 - budget))
 
 
-def u_star(s, l, v, lam: float, crossfit: bool = True, n_repeats: int = 5, seed: int = 0) -> float:
-    """Best achievable utility with a re-tuned threshold on this set.
+def u_star(s, l, v, lam: float, crossfit: bool = False, n_repeats: int = 5, seed: int = 0) -> float:
+    """Reference utility of a re-tuned threshold on this set.
 
-    With `crossfit`, the threshold is tuned on one random half and evaluated on the other (both
-    directions, averaged over `n_repeats` splits), which removes the optimism of in-sample tuning.
+    Default: the empirical maximum over all achievable cuts (a descriptive upper benchmark; never
+    below the utility of any fixed threshold, so TTR >= 0). With `crossfit`, the held-out utility of a
+    threshold *learned* on one random half and evaluated on the other (both directions, averaged over
+    `n_repeats` splits): the performance of a finite-sample adaptation procedure, which can fall below
+    a frozen threshold. Use `adaptation_gain` for that contrast.
     """
     s, l, v = _arrays(s, l, v)
     if not crossfit:
@@ -133,3 +136,8 @@ def utility_refs(s, l, lam: float) -> tuple[float, float]:
     a_s, a_l = s.mean(), l.mean()
     p01 = np.mean((s == 0) & (l == 1))
     return float(max(a_s, a_l - lam)), float(a_s + max(0.0, 1.0 - lam) * p01)
+
+
+def adaptation_gain(s, l, v, t_frozen: float, lam: float, n_repeats: int = 5, seed: int = 0) -> float:
+    """Held-out gain of re-tuning the threshold on this set over keeping `t_frozen` (either sign)."""
+    return u_star(s, l, v, lam, crossfit=True, n_repeats=n_repeats, seed=seed) - utility(s, l, v, t_frozen, lam)

@@ -51,15 +51,25 @@ def exact_match(pred: str, golds: Sequence[str]) -> bool:
     return bool(p) and p in _norm_golds(golds)
 
 
+_HEDGES = {"not", "no", "never", "or", "nor", "neither", "either"}
+
+
 def contains_match(pred: str, golds: Sequence[str], max_extra_words: int = MAX_EXTRA_WORDS) -> bool:
-    p = normalize_answer(clean_prediction(pred))
+    """Whole-word containment, rejected when the extra words negate the answer or list alternatives
+    ("not Mars", "Paris or London"), unless those words are part of the gold alias itself."""
+    raw = clean_prediction(pred)
+    p = normalize_answer(raw)
     if not p:
         return False
-    p_len = len(p.split())
+    p_words = p.split()
     padded = f" {p} "
     for g in _norm_golds(golds):
-        if f" {g} " in padded and p_len <= len(g.split()) + max_extra_words:
-            return True
+        if f" {g} " not in padded or len(p_words) > len(g.split()) + max_extra_words:
+            continue
+        extra = set(p_words) - set(g.split())
+        if extra & _HEDGES or (len(p_words) > len(g.split()) and any(c in raw for c in ",/;")):
+            continue
+        return True
     return False
 
 

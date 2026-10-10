@@ -47,3 +47,11 @@ def test_grade_flags_ambiguous_only_when_rules_disagree():
 def test_empty_gold_aliases_are_ignored():
     assert not exact_match("", ["", "  "])
     assert exact_match("x", ["", "X"])
+
+
+def test_containment_rejects_negation_and_alternatives():
+    assert not contains_match("not Mars", ["Mars"])
+    assert not contains_match("Paris or London", ["Paris"])
+    assert not contains_match("Paris, London", ["Paris"])
+    assert contains_match("planet Mars", ["Mars"])
+    assert contains_match("Trinidad or Tobago", ["Trinidad or Tobago"])  # hedge word inside the alias

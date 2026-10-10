@@ -5,7 +5,8 @@ Output of `assign_splits` (the canonical `questions.parquet`) adds:
   role    "source" or "target"
   band    PopQA band ("source", "T1", "T2", "T3"); None for Family A
   split   probe_train | probe_val | calib | test | label_pool
-  pilot   True for the fixed pilot subset (`pilot_per_dataset` rows per dataset)
+  pilot   True for the fixed pilot subset (`pilot_per_dataset` rows per dataset), drawn only from
+          probe_train and label_pool rows so pilot decisions never see calibration or test outcomes
 Rows not selected for any split are dropped, so only selected questions are ever generated.
 """
 
@@ -33,12 +34,19 @@ def _rng(seed: int, *keys: str) -> np.random.Generator:
     return np.random.default_rng([seed, *(zlib.crc32(k.encode()) for k in keys)])
 
 
+# When a question occurs in several datasets it is kept only in the first of these.
+DEDUP_PRIORITY = ("triviaqa", "popqa", "nq_open", "sciq", "hotpotqa")
+
+
 def dedup_questions(raw: pd.DataFrame) -> pd.DataFrame:
-    """Drop within-dataset duplicate questions and any question matching a few-shot exemplar."""
-    norm = raw["question"].map(normalize_answer)
+    """Drop duplicate questions (within and across datasets) and any question matching a few-shot exemplar."""
+    rank = raw["dataset"].map({d: i for i, d in enumerate(DEDUP_PRIORITY)}).fillna(len(DEDUP_PRIORITY))
+    order = np.lexsort((np.arange(len(raw)), rank.to_numpy()))
+    ordered = raw.iloc[order]
+    norm = ordered["question"].map(normalize_answer)
     exemplars = {normalize_answer(q) for q, _ in FEWSHOT}
-    keep = ~norm.isin(exemplars) & ~pd.DataFrame({"d": raw["dataset"], "q": norm}).duplicated()
-    return raw[keep].reset_index(drop=True)
+    keep = ~norm.isin(exemplars) & ~norm.duplicated()
+    return ordered[keep.to_numpy()].sort_index().reset_index(drop=True)
 
 
 def _label(df: pd.DataFrame, rng: np.random.Generator, sizes: list[tuple[str, int | None]]) -> pd.DataFrame:
@@ -103,7 +111,8 @@ def assign_splits(raw: pd.DataFrame, sizes: SplitSizes = SPLIT_SIZES, seed: int 
 
     out = pd.concat(parts, ignore_index=True)
     out["pilot"] = False
-    for name, df in out.groupby("dataset"):
+    eligible = out[out["split"].isin(["probe_train", "label_pool"])]
+    for name, df in eligible.groupby("dataset"):
         k = min(sizes.pilot_per_dataset, len(df))
         chosen = _rng(seed, name, "pilot").choice(df.index.to_numpy(), size=k, replace=False)
         out.loc[chosen, "pilot"] = True

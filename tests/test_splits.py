@@ -62,9 +62,10 @@ def test_deterministic_and_seed_sensitive():
     assert not a[["qid", "split"]].equals(c[["qid", "split"]])
 
 
-def test_pilot_subset_per_dataset():
+def test_pilot_subset_per_dataset_avoids_calibration_and_test():
     q = assign_splits(_raw(), SMALL, seed=1)
     assert q.groupby("dataset")["pilot"].sum().eq(8).all()
+    assert set(q[q["pilot"]]["split"]) <= {"probe_train", "label_pool"}
 
 
 def test_dedup_removes_duplicates_and_fewshot_exemplars():
@@ -73,7 +74,12 @@ def test_dedup_removes_duplicates_and_fewshot_exemplars():
         question=["Who wrote the novel Pride and Prejudice?", "What is X?", "what is x", "What is X?"],
         answers=[["a"]] * 4, popularity=np.nan, relation=None))
     out = dedup_questions(raw)
-    assert out["qid"].tolist() == ["d:2", "e:1"]
+    assert out["qid"].tolist() == ["d:2"]  # "What is X?" also dropped from dataset e (cross-dataset)
+
+    cross = pd.DataFrame(dict(qid=["sciq:1", "triviaqa:1"], dataset=["sciq", "triviaqa"], orig_split="x",
+                              question=["Same question?", "same question"], answers=[["a"]] * 2,
+                              popularity=np.nan, relation=None))
+    assert dedup_questions(cross)["qid"].tolist() == ["triviaqa:1"]  # kept in the higher-priority dataset
 
 
 def test_mixtures_are_nested_with_exact_proportions():

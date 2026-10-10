@@ -90,5 +90,5 @@ LABEL_DRAWS = 20
 # Statistics
 SEEDS: tuple[int, ...] = (0, 1, 2, 3, 4)
 N_BOOTSTRAP = 1000
-FRONTIER_GRID = np.linspace(0.0, 1.0, 101)
+FRONTIER_GRID = np.linspace(0.0, 1.0, 1001)  # metric integration; plots use 101 points
 DATA_SEED = 20261005

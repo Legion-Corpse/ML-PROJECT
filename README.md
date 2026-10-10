@@ -50,7 +50,9 @@ tests/                   pytest suite (no GPU or downloads needed)
 docs/
   literature_review.pdf            Literature survey (15 papers) and research gap
   literature_review_addendum.md    Corrections, missing related work, revised D.2 text
-  METHODOLOGY.md                   Formal setup, metrics, decomposition, hypotheses
+  methodology_document.{md,docx,pdf}  Submitted methodology (authoritative spec)
+  METHODOLOGY.md                   Earlier working spec (superseded where they differ)
+  figures/                         Architecture figures
   PROJECT_PLAN.md                  Scope, Kaggle compute plan, phases, next steps
 ```
 

@@ -73,7 +73,14 @@ def test_budget_threshold_hits_budget():
 
 def test_crossfit_is_not_above_insample():
     s, l, v = _random_set(n=600)
-    assert S.u_star(s, l, v, 0.2) <= S.u_star(s, l, v, 0.2, crossfit=False) + 1e-12
+    assert S.u_star(s, l, v, 0.2, crossfit=True) <= S.u_star(s, l, v, 0.2) + 1e-12
+
+
+def test_ttr_nonnegative_but_heldout_adaptation_gain_can_be_negative():
+    # two queries: (s, l, v) = (0, 1, 0.9) and (1, 0, 0.1); thresholds learned on one fail on the other
+    s, l, v = np.array([0, 1]), np.array([1, 0]), np.array([0.9, 0.1])
+    assert M.ttr(s, l, v, np.inf, 0.2) >= 0
+    assert S.adaptation_gain(s, l, v, np.inf, 0.2, n_repeats=1) < 0
 
 
 # ---------------------------------------------------------------- frontier metrics

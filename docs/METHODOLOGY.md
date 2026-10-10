@@ -1,5 +1,7 @@
 # Methodology
 
+> **Superseded in part.** [`methodology_document.md`](methodology_document.md) (the submitted methodology) is authoritative wherever the two differ. It revises: the TTR estimand (empirical maximum, with the held-out adaptation gain reported separately), decomposition naming (capability / headroom / routing efficiency / transport), the signed escalation criterion, the prequential streaming protocol, R5 cross-fitting, label-budget accounting, the outcome-free G4 gate, the pilot drawn from probe-train and label-pool rows only, cross-dataset de-duplication, grader rejection of negations and alternative lists, pointwise SRE, and conditional bootstrap intervals.
+
 This is the formal specification of the system, the shift protocol, the metrics and the experiments. Anything marked **pre-registered** is fixed before any results are seen.
 
 ---
