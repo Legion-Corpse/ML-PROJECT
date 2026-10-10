@@ -34,7 +34,7 @@ Two operating modes are reported:
 
 ## 2. Tasks, data and shift
 
-**Task:** closed-book short-answer QA. The model answers in a few words with no retrieved context, and an automatic grader checks the answer against gold aliases.
+**Task:** closed-book short-answer QA. The model answers in a few words with no retrieved context, and an automatic grader checks the answer against gold aliases. HotpotQA questions with a yes/no answer are excluded: closed-book, they are a coin flip and would add label noise.
 
 ### 2.1 Family A: domain and format shift (source TriviaQA)
 
@@ -46,7 +46,7 @@ Two operating modes are reported:
 | TriviaQA validation | 5,000 | source test |
 | NQ-Open (dev+test) | 5,000 → 1,000 label pool + 4,000 test | near target |
 | SciQ, asked open-form | 5,000 → 1,000 + 4,000 | domain target (science) |
-| HotpotQA dev, questions only | 5,000 → 1,000 + 4,000 | far target (multi-hop) |
+| HotpotQA dev, questions only (yes/no answers excluded) | 5,000 → 1,000 + 4,000 | far target (multi-hop) |
 
 ### 2.2 Family B: difficulty shift (PopQA)
 PopQA (14,267 questions) records how popular each question's subject entity is (Wikipedia page views).
@@ -130,7 +130,7 @@ What each term means:
 - **Ranking:** the probe orders escalation candidates worse than it did on the source.
 - **Transport:** the frontier is fine, but the source threshold lands on the wrong point of it. **This is the only term that threshold recalibration can recover.** Refitting the probe can also recover the ranking term. So RQ2 sets the ceiling on what RQ3 can achieve.
 
-The split between complementarity and ranking depends on order. Report its Shapley average, $\tfrac12[(H_0-H_\alpha)(\eta_0+\eta_\alpha)]$ and $\tfrac12[(H_0+H_\alpha)(\eta_0-\eta_\alpha)]$, as the headline, with both orders in the appendix. The identity was checked numerically on synthetic data; the unit tests in `cascade_shift/metrics.py` must reproduce it.
+The split between complementarity and ranking depends on order. Report its Shapley average, $\tfrac12[(H_0-H_\alpha)(\eta_0+\eta_\alpha)]$ and $\tfrac12[(H_0+H_\alpha)(\eta_0-\eta_\alpha)]$, as the headline, with both orders in the appendix. The identity is enforced by `tests/test_metrics.py` (exact to 1e-12 for all three orders) on synthetic shifted data.
 
 **Calibration** is not an accounting term: for a fixed ranking, the entire loss from a threshold rule is already captured by TTR. Miscalibration is the *mechanism*. Report the probe's ECE and the KS score shift against $\alpha$, and test how well they predict TTR.
 
@@ -180,11 +180,11 @@ A **label** is one target query on which both models have been run and graded. E
 
 ## 8. Generation and grading protocol
 
-- **Prompt:** the model's chat template. System message: *"Answer the question with a short answer only — a few words, no explanation."* Followed by 5 fixed few-shot exemplars taken from TriviaQA train, identical for every dataset.
-- **Decoding:** greedy, `max_new_tokens=32`, stopping at a newline or EOS.
-- **Grader:** normalise the prediction and the gold aliases (lowercase; strip punctuation, articles and extra whitespace). The answer is correct if it exactly matches an alias, or if an alias is contained in the prediction and the prediction is at most 5 words longer than that alias.
+- **Prompt:** the model's chat template. System message: *"Answer the question with a short answer only — a few words, no explanation."* Followed by 5 fixed, **hand-written** few-shot exemplars that come from no dataset, identical for every dataset (`cascade_shift/generation/prompts.py`). Any dataset question whose normalised text matches an exemplar is removed, and questions are de-duplicated within each dataset.
+- **Decoding:** greedy, `max_new_tokens=32`, with `repetition_penalty=1.0` and sampling parameters explicitly unset, overriding model defaults (Qwen2.5 ships 1.05). The answer is the generated tokens up to EOS or the first newline, skipping leading whitespace tokens.
+- **Grader:** normalise the prediction and the gold aliases (accent folding; lowercase; delete periods and apostrophes so that `U.S.A.` → `usa`; other punctuation becomes a space; drop articles and extra whitespace). The answer is correct if it exactly matches an alias, or if an alias is contained in the prediction and the prediction is at most 5 words longer than that alias.
 - **Grader audit (sized for one person):** in the pilot, hand-label 50 random answers per dataset. In the final run, hand-label a random 100 per dataset **plus** every answer where exact match and the containment rule disagree, since only those are ambiguous. Report grader accuracy, and rerun the headline results with exact-match-only grading as a sensitivity check.
-- **Features:** after generation, run one teacher-forced forward pass of the small model over prompt plus answer with `output_hidden_states=True`. Store the 7 layers × 3 poolings in fp16, plus token log-probabilities.
+- **Features:** after generation, run one teacher-forced forward pass of the small model over prompt plus answer with `output_hidden_states=True`. Store the 7 layers × 3 poolings in fp16, plus token log-probabilities. Layer index $\ell$ means entry $\ell$ of the Hugging Face `hidden_states` tuple (entry 0 = embeddings; the last entry is after the final norm, the same in transformers 4.x and 5.x). An empty answer falls back to the prompt-last state for both answer poolings and is flagged.
 - **Large model:** stores the answer, correctness and token counts only.
 
 ## 9. Statistical protocol

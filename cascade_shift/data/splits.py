@@ -1,0 +1,135 @@
+"""Deterministic splits, PopQA popularity bands, pilot subset, and mixture shifts (METHODOLOGY §2).
+
+Output of `assign_splits` (the canonical `questions.parquet`) adds:
+  family  "A" (TriviaQA source + targets) or "B" (PopQA)
+  role    "source" or "target"
+  band    PopQA band ("source", "T1", "T2", "T3"); None for Family A
+  split   probe_train | probe_val | calib | test | label_pool
+  pilot   True for the fixed pilot subset (`pilot_per_dataset` rows per dataset)
+Rows not selected for any split are dropped, so only selected questions are ever generated.
+"""
+
+from __future__ import annotations
+
+import zlib
+from collections.abc import Sequence
+
+import numpy as np
+import pandas as pd
+
+from cascade_shift.config import (
+    DATA_SEED,
+    FAMILY_A_SOURCE,
+    FAMILY_A_TARGETS,
+    FAMILY_B_DATASET,
+    SPLIT_SIZES,
+    SplitSizes,
+)
+from cascade_shift.generation.prompts import FEWSHOT
+from cascade_shift.grading import normalize_answer
+
+
+def _rng(seed: int, *keys: str) -> np.random.Generator:
+    return np.random.default_rng([seed, *(zlib.crc32(k.encode()) for k in keys)])
+
+
+def dedup_questions(raw: pd.DataFrame) -> pd.DataFrame:
+    """Drop within-dataset duplicate questions and any question matching a few-shot exemplar."""
+    norm = raw["question"].map(normalize_answer)
+    exemplars = {normalize_answer(q) for q, _ in FEWSHOT}
+    keep = ~norm.isin(exemplars) & ~pd.DataFrame({"d": raw["dataset"], "q": norm}).duplicated()
+    return raw[keep].reset_index(drop=True)
+
+
+def _label(df: pd.DataFrame, rng: np.random.Generator, sizes: list[tuple[str, int | None]]) -> pd.DataFrame:
+    """Shuffle `df` and assign consecutive blocks to splits; a size of None takes the remainder."""
+    df = df.iloc[rng.permutation(len(df))].copy()
+    labels = np.full(len(df), None, dtype=object)
+    start = 0
+    for name, size in sizes:
+        stop = len(df) if size is None else start + size
+        if stop > len(df):
+            raise ValueError(f"need {stop} rows for split {name!r}, have {len(df)}")
+        labels[start:stop] = name
+        start = stop
+    df["split"] = labels
+    return df[df["split"].notna()]
+
+
+def assign_splits(raw: pd.DataFrame, sizes: SplitSizes = SPLIT_SIZES, seed: int = DATA_SEED) -> pd.DataFrame:
+    raw = dedup_questions(raw.sort_values("qid", kind="stable").reset_index(drop=True))
+    parts = []
+
+    tqa = raw[raw["dataset"] == FAMILY_A_SOURCE]
+    parts.append(_label(tqa[tqa["orig_split"] == "train"], _rng(seed, FAMILY_A_SOURCE, "train"), [
+        ("probe_train", sizes.triviaqa_probe_train),
+        ("probe_val", sizes.triviaqa_probe_val),
+        ("calib", sizes.triviaqa_calib),
+    ]))
+    parts.append(_label(tqa[tqa["orig_split"] == "validation"], _rng(seed, FAMILY_A_SOURCE, "validation"),
+                        [("test", sizes.triviaqa_test)]))
+    for p in parts:
+        p["family"], p["role"], p["band"] = "A", "source", None
+
+    for name in FAMILY_A_TARGETS:
+        df = raw[raw["dataset"] == name]
+        total = min(sizes.target_total, len(df))
+        part = _label(df, _rng(seed, name), [
+            ("label_pool", sizes.target_label_pool),
+            ("test", total - sizes.target_label_pool),
+        ])
+        part["family"], part["role"], part["band"] = "A", "target", None
+        parts.append(part)
+
+    pop = raw[raw["dataset"] == FAMILY_B_DATASET]
+    if len(pop):
+        pop = pop.sort_values(["popularity", "qid"], ascending=[False, True], kind="stable")
+        n_src = int(round(sizes.popqa_source_frac * len(pop)))
+        src = _label(pop.iloc[:n_src], _rng(seed, FAMILY_B_DATASET, "source"), [
+            ("probe_train", sizes.popqa_probe_train),
+            ("probe_val", sizes.popqa_probe_val),
+            ("calib", sizes.popqa_calib),
+            ("test", None),
+        ])
+        src["family"], src["role"], src["band"] = "B", "source", "source"
+        parts.append(src)
+        for band, idx in zip(("T1", "T2", "T3"), np.array_split(np.arange(n_src, len(pop)), 3)):
+            part = _label(pop.iloc[idx], _rng(seed, FAMILY_B_DATASET, band), [
+                ("label_pool", sizes.popqa_band_label_pool),
+                ("test", None),
+            ])
+            part["family"], part["role"], part["band"] = "B", "target", band
+            parts.append(part)
+
+    out = pd.concat(parts, ignore_index=True)
+    out["pilot"] = False
+    for name, df in out.groupby("dataset"):
+        k = min(sizes.pilot_per_dataset, len(df))
+        chosen = _rng(seed, name, "pilot").choice(df.index.to_numpy(), size=k, replace=False)
+        out.loc[chosen, "pilot"] = True
+    return out.sort_values(["dataset", "qid"], kind="stable").reset_index(drop=True)
+
+
+def build_mixtures(
+    source_ids: Sequence[str],
+    target_ids: Sequence[str],
+    alphas: Sequence[float],
+    n: int,
+    seed: int,
+) -> dict[float, np.ndarray]:
+    """Nested mixtures P_alpha = (1-alpha) P_S + alpha P_T of fixed size n.
+
+    One permutation of each pool is drawn per seed and every alpha takes a prefix of it, so
+    neighbouring alphas share queries (common random numbers reduce variance across the sweep).
+    """
+    rng = np.random.default_rng(seed)
+    src = rng.permutation(np.asarray(source_ids))
+    tgt = rng.permutation(np.asarray(target_ids))
+    out = {}
+    for a in alphas:
+        n_t = int(round(float(a) * n))
+        n_s = n - n_t
+        if n_s > len(src) or n_t > len(tgt):
+            raise ValueError(f"alpha={a}: need {n_s} source / {n_t} target, have {len(src)} / {len(tgt)}")
+        out[float(a)] = np.concatenate([src[:n_s], tgt[:n_t]])
+    return out

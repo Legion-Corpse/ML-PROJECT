@@ -80,12 +80,13 @@ tests/                 grader cases; metric identities on synthetic data
 docs/
 ```
 
-### Data contract (fixed in Phase 0)
-**Generations:** `generations/{pair}/{dataset}/shard_XXXX.parquet`, one row per question:
+### Data contract (fixed in Phase 0, implemented in `cascade_shift/io.py`)
+- **`questions.parquet`**: one row per selected question: `qid, dataset, orig_split, question, answers[list], popularity, relation, family, role, band, split, pilot`. Written once by `scripts/build_questions.py`; every later step reads it.
+- **Generations:** `raw/{pair}/{role}/{dataset}/shard_XXXX.parquet`, one per model role: `qid, dataset, pred, raw_gen, n_prompt_tokens, n_answer_tokens`. Small-model shards also hold `answer_ids, mean_logprob, min_logprob, first_logprob, empty, nonfinite`. Grading happens offline in `io.merge_generations`, which joins both roles onto the questions table, so the grader can change without re-running any model.
+- **Features:** `features/{pair}/{dataset}/shard_XXXX.npz` with `qids`, `feats` of shape `(N, layers, 3 poolings, d)` in fp16, and `layers`.
+- **Timing:** `timing/{pair}_{role}.jsonl`, one record per shard, including GPU and library versions.
 
-`qid, dataset, split, question, gold_answers[list], pred_small, correct_small, mean_logprob_small, min_logprob_small, n_prompt_tokens, n_gen_small, pred_large, correct_large, n_gen_large, popularity (PopQA), relation (PopQA)`
-
-**Features:** `features/{small_model}/{dataset}/shard_XXXX.npy`, shape `(N, 7 layers, 3 poolings, d)` in fp16, plus a `qids.npy` index.
+A shard's parquet file is written last (atomically), so its presence marks the shard as complete, and a rerun skips it.
 
 Fixing the contract first lets the analysis code be written and tested on **synthetic data with the same schema** while the real generations are still running.
 
@@ -96,12 +97,14 @@ Fixing the contract first lets the analysis code be written and tested on **synt
 Durations assume part-time work alongside other courses. The core path is about 9 weeks; dropping the extended tier compresses it to about 6–7.
 
 ### Phase 0: Foundations (week 1, no GPU)
-- [ ] Repo scaffold, `pyproject.toml`, the config module
-- [ ] Dataset loaders for TriviaQA, NQ-Open, SciQ, HotpotQA and PopQA, mapped to the unified schema
-- [ ] Deterministic splits, PopQA popularity bands, mixture builder
-- [ ] Grader, with unit tests on tricky cases (articles, punctuation, numbers, aliases, over-long answers)
-- [ ] `cascade/metrics.py` plus a synthetic-data generator, with tests checking the RQ2 decomposition adds up exactly
-- [ ] Kaggle setup: phone verification, internet on, HF token secret, a test notebook that clones the repo
+- [x] Repo scaffold, `pyproject.toml`, the config module
+- [x] Dataset loaders for TriviaQA, NQ-Open, SciQ, HotpotQA and PopQA, mapped to the unified schema (field names checked against fixtures; checked against the live hub in the pilot)
+- [x] Deterministic splits, PopQA popularity bands, mixture builder
+- [x] Grader, with unit tests on tricky cases (articles, punctuation, acronyms, aliases, over-long answers)
+- [x] `cascade/simulate.py` + `cascade/metrics.py` plus a synthetic-data generator, with tests checking the RQ2 decomposition adds up exactly
+- [x] Generation + feature extraction, tested on a tiny random model (batch invariance, padding, log-probabilities)
+- [x] Pilot notebook `notebooks/kaggle_pilot.ipynb` and `scripts/pilot_report.py`
+- [ ] Kaggle setup (you): phone verification, internet on, a GitHub token secret if the repo is private
 
 **Output:** tests pass locally, and the Kaggle notebook can import the package.
 

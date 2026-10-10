@@ -29,6 +29,24 @@ Full definitions, including NRQ and the exact RQ2 decomposition, are in [`docs/M
 ## Repository layout
 
 ```
+cascade_shift/
+  config.py              model pairs, layers, split sizes, pre-registered grids
+  grading.py             answer normalisation + alias matching
+  io.py                  shard layout, atomic writes, merging + grading generations
+  synthetic.py           synthetic cascade data with controllable shift (tests, early analysis)
+  data/loaders.py        5 QA datasets -> one schema
+  data/splits.py         splits, PopQA popularity bands, pilot subset, mixture shifts
+  generation/            prompts, model loading, greedy generation, hidden-state features
+  cascade/simulate.py    cascade policies, utility, frontiers, threshold selection
+  cascade/metrics.py     NRQ, APGR, FDA, TTR, SRE, RQ2 decomposition, probe metrics, bootstrap
+  probes/linear.py       logistic probes (extended in Phase 3)
+scripts/
+  build_questions.py     download datasets and write questions.parquet
+  run_generation.py      sharded, resumable generation for one model role
+  pilot_report.py        pilot gates G1-G3, throughput, manual audit sheet
+notebooks/
+  kaggle_pilot.ipynb     the pilot run on Kaggle (2xT4)
+tests/                   pytest suite (no GPU or downloads needed)
 docs/
   literature_review.pdf            Literature survey (15 papers) and research gap
   literature_review_addendum.md    Corrections, missing related work, revised D.2 text
@@ -37,3 +55,12 @@ docs/
 ```
 
 Start with [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md).
+
+## Running
+
+```bash
+pip install -e ".[dev]"      # core analysis deps + pytest
+pytest                       # runs fully offline; model tests use a tiny random Llama
+```
+
+Generation needs a GPU and runs on Kaggle: open `notebooks/kaggle_pilot.ipynb` there (GPU T4 x2, internet on) and use *Save & Run All*.

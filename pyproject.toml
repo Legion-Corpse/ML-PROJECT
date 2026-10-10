@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cascade-shift"
+version = "0.1.0"
+description = "Hidden-state LLM cascades under query distribution shift"
+requires-python = ">=3.10"
+# Loose lower bounds only, so `pip install -e .` on Kaggle never upgrades the preinstalled stack.
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=1.5",
+    "pyarrow>=12",
+    "scikit-learn>=1.2",
+    "scipy>=1.10",
+]
+
+[project.optional-dependencies]
+# Preinstalled on Kaggle; install locally only if you want to run generation.
+gen = ["torch>=2.1", "transformers>=4.43", "accelerate>=0.30", "datasets>=2.18"]
+dev = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+include = ["cascade_shift*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
