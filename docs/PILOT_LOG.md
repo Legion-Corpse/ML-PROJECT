@@ -54,6 +54,39 @@ Of the 12 false negatives: 4 are answers inside a sentence or list (the five-ext
 
 **Not yet decided:** whether to refine the grader (Section D.5 fallback: normalisation and alias handling; drop SciQ if still below 90%). Candidate refinements that fix the observed errors without crediting wrong answers: number words to digits, plural folding, accepting a comma list when every item matches an alias, and a longer extra-word limit for sentence answers. Any change alters the grader description in Section C.1 of the methodology document, so it needs the user's decision first.
 
-## Pilot 2: Qwen2.5-0.5B-Instruct → Qwen2.5-7B-Instruct
+**Deviation to disclose.** Pilot 1 appears to have run on the earlier question-selection code: its pool had 57,900 questions against 57,794 in pilot 2 (the cross-dataset de-duplication removed 106), and its PopQA source sample (214 rows) differs from pilot 2's (328). The earlier code drew pilot rows from every split, including calibration and test rows, whereas Section D.5 requires probe-train and label-pool rows only. The 1.5B pilot numbers above are therefore not strictly comparable with pilot 2, and the decision to run the fallback was triggered by a sample that did not meet the protocol. Pilot 2 follows the protocol.
 
-Pending.
+## Pilot 2: Qwen2.5-0.5B-Instruct → Qwen2.5-7B-Instruct (2026-10-20)
+
+Kaggle 2 × T4, 2,500 pilot questions, 57,794 questions in the full pool. Source: the executed notebook that Kaggle committed as `notebookfa373ef892.ipynb`.
+
+| Dataset | n | acc small | acc large | gap | p01 | p10 |
+|---|---:|---:|---:|---:|---:|---:|
+| TriviaQA | 500 | 0.134 | 0.558 | 0.424 | 0.438 | 0.014 |
+| SciQ | 500 | 0.206 | 0.508 | 0.302 | 0.334 | 0.032 |
+| NQ-Open | 500 | 0.030 | 0.176 | 0.146 | 0.146 | 0.000 |
+| HotpotQA | 500 | 0.060 | 0.152 | 0.092 | 0.110 | 0.018 |
+| PopQA source | 328 | 0.098 | 0.241 | 0.143 | 0.159 | 0.015 |
+| PopQA T1 | 59 | 0.017 | 0.119 | 0.102 | 0.102 | 0.000 |
+| PopQA T2 | 55 | 0.091 | 0.145 | 0.055 | 0.073 | 0.018 |
+| PopQA T3 | 58 | 0.155 | 0.207 | 0.052 | 0.086 | 0.034 |
+
+Probe AUROC for small-model correctness on TriviaQA (5-fold CV, PCA-64 + logistic): best layer 11 / answer-last 0.780; layer 14 / answer-last 0.777; token log-probability baseline 0.783; best prompt-last (pre-generation) 0.726 (layer 24).
+
+Throughput: small model 0.032 s/question (≈ 0.5 h for the full pool), large model 0.139 s/question (≈ 2.2 h); about 2.8 GPU-hours in total.
+
+| Gate | Result |
+|---|---|
+| G1 grader | pilot 2's own audit sheet is unlabelled; the pilot 1 audit above applies to the same grader code, but 0.5B answers are longer (NQ-Open 7.8 answer tokens against 4.2 for 1.5B), so sentence-style answers that the grader under-credits may be more frequent |
+| G2 headroom, TriviaQA | PASS (p01 0.438, gap 0.424) |
+| G2 headroom, PopQA source | PASS (p01 0.159, gap 0.143; n = 328, so the gap's interval reaches down to about 0.10) |
+| G3 probe | PASS (0.780 ≥ 0.75, margin 0.03) |
+| Features finite | PASS |
+| G4 shift present | not yet computed |
+
+**Result under the pre-specified rule (rule 1 above):** both G2 checks and G3 pass, so the full run uses Qwen2.5-0.5B-Instruct → Qwen2.5-7B-Instruct (pair `qwen05`). **Pending the user's confirmation.** Grading is applied offline after generation, so the open G1 and grader-refinement questions do not block the GPU run.
+
+**Findings to carry forward, not gate failures:**
+- The hidden-state probe did not beat the token log-probability baseline on this pilot (0.780 against 0.783), whereas with 1.5B it did by 0.02 (0.845 against 0.822). The pilot probe uses 500 rows, 5-fold cross-validation and PCA-64; the full run trains on 16,000 rows with tuned regularisation, so this is only a pilot-scale signal. It does mean the probe-versus-confidence comparison is a result to report, not a premise.
+- Headroom is much larger with the weaker small model (TriviaQA p01 0.44 against 0.21), and the PopQA T3 band no longer shows a negative gap (+0.05).
+- The pre-generation prompt-state probe is clearly weaker than post-generation states in both pilots (0.726 and 0.776), in line with hypothesis H3.
