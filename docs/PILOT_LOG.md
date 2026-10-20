@@ -52,7 +52,7 @@ Throughput: small model 0.064 s/question (≈ 1.0 h for the full pool), large mo
 
 Of the 12 false negatives: 4 are answers inside a sentence or list (the five-extra-word limit, or the comma rule), 3 are word-form or number mismatches (`7`/`seven`, `reactants`/`reactant`, `Son`/`His son`), 3 are synonyms or paraphrases of the gold, one is a gold alias gap (`Catholic` vs `Catholic Church`), and one is gold noise (`Gene therapy` marked wrong against gold `viral therapy`). Eleven further rows were marked incorrect but are arguably acceptable (coarser or less specific than the gold); if all were counted correct, agreement would be 227/250 = 90.8%. On this sample the grader under-credits: 18.8% accuracy by the grader against 23.6% by the labels, with the largest gap on SciQ (44% vs 56%).
 
-**Not yet decided:** whether to refine the grader (Section D.5 fallback: normalisation and alias handling; drop SciQ if still below 90%). Candidate refinements that fix the observed errors without crediting wrong answers: number words to digits, plural folding, accepting a comma list when every item matches an alias, and a longer extra-word limit for sentence answers. Any change alters the grader description in Section C.1 of the methodology document, so it needs the user's decision first.
+**Decision (user delegated the choice, 2026-10-20):** refine the grader as the D.5 fallback allows. The changes, their effect (6 of the 12 false negatives fixed; 244/250 = 97.6% on the same rows, SciQ 92%, which is optimistic because those rows motivated the changes) and one new strictness (`and`/`&`/`+` now reject a containment match) are listed in [`METHODOLOGY_CHANGES.md`](METHODOLOGY_CHANGES.md). The submitted methodology document was left unchanged. SciQ is kept; the final audit on fresh rows decides whether it stays.
 
 **Deviation to disclose.** Pilot 1 appears to have run on the earlier question-selection code: its pool had 57,900 questions against 57,794 in pilot 2 (the cross-dataset de-duplication removed 106), and its PopQA source sample (214 rows) differs from pilot 2's (328). The earlier code drew pilot rows from every split, including calibration and test rows, whereas Section D.5 requires probe-train and label-pool rows only. The 1.5B pilot numbers above are therefore not strictly comparable with pilot 2, and the decision to run the fallback was triggered by a sample that did not meet the protocol. Pilot 2 follows the protocol.
 
@@ -84,9 +84,13 @@ Throughput: small model 0.032 s/question (≈ 0.5 h for the full pool), large mo
 | Features finite | PASS |
 | G4 shift present | not yet computed |
 
-**Result under the pre-specified rule (rule 1 above):** both G2 checks and G3 pass, so the full run uses Qwen2.5-0.5B-Instruct → Qwen2.5-7B-Instruct (pair `qwen05`). **Pending the user's confirmation.** Grading is applied offline after generation, so the open G1 and grader-refinement questions do not block the GPU run.
+**Result under the pre-specified rule (rule 1 above):** both G2 checks and G3 pass, so the full run uses Qwen2.5-0.5B-Instruct → Qwen2.5-7B-Instruct (pair `qwen05`). **Confirmed by the user (2026-10-20).** Grading is applied offline after generation, so the open G1 and grader-refinement questions did not block the GPU run.
 
 **Findings to carry forward, not gate failures:**
 - The hidden-state probe did not beat the token log-probability baseline on this pilot (0.780 against 0.783), whereas with 1.5B it did by 0.02 (0.845 against 0.822). The pilot probe uses 500 rows, 5-fold cross-validation and PCA-64; the full run trains on 16,000 rows with tuned regularisation, so this is only a pilot-scale signal. It does mean the probe-versus-confidence comparison is a result to report, not a premise.
 - Headroom is much larger with the weaker small model (TriviaQA p01 0.44 against 0.21), and the PopQA T3 band no longer shows a negative gap (+0.05).
 - The pre-generation prompt-state probe is clearly weaker than post-generation states in both pilots (0.726 and 0.776), in line with hypothesis H3.
+
+## Full run: Qwen2.5-0.5B-Instruct → Qwen2.5-7B-Instruct
+
+Start: `notebooks/kaggle_full_run.ipynb`, run twice (`ROLE = "small"`, then `"large"`). Status: not yet run.

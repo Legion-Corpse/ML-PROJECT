@@ -32,6 +32,7 @@ Full definitions, including NRQ and the exact RQ2 decomposition, are in [`docs/M
 cascade_shift/
   config.py              model pairs, layers, split sizes, pre-registered grids
   grading.py             answer normalisation + alias matching
+  manifest.py            run manifest (revisions, versions, prompt, seeds)
   io.py                  shard layout, atomic writes, merging + grading generations
   synthetic.py           synthetic cascade data with controllable shift (tests, early analysis)
   data/loaders.py        5 QA datasets -> one schema
@@ -44,9 +45,11 @@ scripts/
   build_questions.py     download datasets and write questions.parquet
   run_generation.py      sharded, resumable generation for one model role
   pilot_report.py        pilot gates G1-G3, throughput, manual audit sheet
+  write_manifest.py      write the run manifest
 notebooks/
   kaggle_pilot.ipynb     the pilot run on Kaggle (2xT4)
   kaggle_pilot_fallback.ipynb  the same pilot with the Qwen2.5-0.5B fallback
+  kaggle_full_run.ipynb  full generation (run twice: small, then large)
 tests/                   pytest suite (no GPU or downloads needed)
 docs/
   literature_review.pdf            Literature survey (15 papers) and research gap
@@ -54,6 +57,8 @@ docs/
   methodology_document.{md,docx,pdf}  Submitted methodology (authoritative spec)
   METHODOLOGY.md                   Earlier working spec (superseded where they differ)
   PILOT_LOG.md                     Pilot results and gate decisions
+  METHODOLOGY_CHANGES.md           Deviations from the submitted methodology
+  pilot_audit_labels.csv           Pilot-1 grader audit labels
   figures/                         Architecture figures
   PROJECT_PLAN.md                  Scope, Kaggle compute plan, phases, next steps
 ```

@@ -73,9 +73,10 @@ def load_features(root, pair: str, dataset: str) -> tuple[np.ndarray, np.ndarray
 def merge_generations(questions: pd.DataFrame, small: pd.DataFrame, large: pd.DataFrame) -> pd.DataFrame:
     """Join small and large generations onto the question table and grade both (inner join on qid)."""
     def graded(df: pd.DataFrame, role: str) -> pd.DataFrame:
-        g = df.merge(questions[["qid", "answers"]], on="qid", how="left")
-        res = pd.DataFrame([grade(p, a) for p, a in zip(g["pred"], g["answers"])], index=g.index)
-        g = g.drop(columns=["answers", "dataset"], errors="ignore").join(res)
+        g = df.merge(questions[["qid", "answers", "question"]], on="qid", how="left")
+        res = pd.DataFrame([grade(p, a, q) for p, a, q in zip(g["pred"], g["answers"], g["question"])],
+                           index=g.index)
+        g = g.drop(columns=["answers", "dataset", "question"], errors="ignore").join(res)
         g["correct"] = g["correct"].astype(int)
         return g.rename(columns={c: f"{c}_{role}" for c in g.columns if c != "qid"})
 
