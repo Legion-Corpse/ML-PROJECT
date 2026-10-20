@@ -182,7 +182,7 @@ def fig_sre(results: Path, out: Path):
         for i in range(m.shape[0]):
             for j in range(m.shape[1]):
                 if lcb.iat[i, j] > 0:
-                    ax.text(j, i, "●", ha="center", va="center", fontsize=6, color="white")
+                    ax.text(j, i, "●", ha="center", va="center", fontsize=6, color=INK)
         ax.set_xticks(range(0, 11, 2), [f"{a:.1f}" for a in m.columns[::2]])
         ax.set_yticks(range(len(lams)), [f"{x:g}" for x in lams])
         ax.set_title(TARGET_LABEL[tgt])
@@ -196,36 +196,44 @@ def fig_sre(results: Path, out: Path):
     save(fig, out, "res_fig7_sre.png")
 
 
-def fig_recovery(results: Path, out: Path, alpha: float = 1.0):
+def fig_recovery(results: Path, out: Path):
     r = pd.read_csv(results / "recal.csv")
-    r = r[(r.router == "benefit") & (r.alpha == alpha)]
-    fig, axes = plt.subplots(2, 3, figsize=(9.2, 5.2), constrained_layout=True, sharex=True)
-    arms = [("R3-adapt", "R3 re-tune (adaptation only)", SERIES[0]), ("R3-pooled", "R3 re-tune (pooled)", SERIES[1]),
-            ("R4", "R4 isotonic benefit map", SERIES[2]), ("R5", "R5 probe refit", SERIES[6])]
-    for ax, tgt in zip(axes.flat, TARGETS):
-        d = r[r.target == tgt]
-        den = (d.u_max - d.u_r0)
-        d = d.assign(rho=(d.u - d.u_r0) / den.where(den >= 0.005))
-        for arm, name, col in arms:
-            g = d[d.arm == arm].groupby("k").rho.mean()
-            if len(g):
-                ax.plot(g.index, g, marker="o", ms=3.5, color=col, label=name)
-        for arm, name, ls in (("R1", "R1 quantile-preserve (0 labels)", ":"), ("R2", "R2 importance weights (0 labels)", "--")):
-            v = d[d.arm == arm].rho.mean()
-            if np.isfinite(v):
-                ax.axhline(v, color=INK2, ls=ls, lw=1.2, label=name)
-        ax.axhline(0.9, color=AXIS, lw=1)
-        ax.set_xscale("log")
-        ax.set_title(TARGET_LABEL[tgt])
+    r = r[r.router == "benefit"]
+    targets = [t for t in TARGETS if t != "sciq"]  # SciQ: no material transport loss to recover
+    fig, axes = plt.subplots(2, 5, figsize=(10.5, 4.8), constrained_layout=True, sharex=True, sharey=True)
+    for row, alpha in enumerate((0.5, 1.0)):
+        for ax, tgt in zip(axes[row], targets):
+            recovery_panel(ax, r[(r.alpha == alpha) & (r.target == tgt)])
+            ax.set_title(f"{TARGET_LABEL[tgt]}, α = {alpha:g}")
     for ax in axes[1]:
         ax.set_xlabel("label budget k")
     for ax in axes[:, 0]:
         ax.set_ylabel("recovery fraction ρ")
-    h, lbl = axes[0, 0].get_legend_handles_labels()
-    fig.legend(h, lbl, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.08))
-    fig.suptitle(f"Recovery of the transport loss at α = {alpha:g}, benefit probe (grey line: 90% recovery)",
+    h, lbl = axes[1, 0].get_legend_handles_labels()
+    fig.legend(h, lbl, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.12))
+    fig.suptitle("Recovery of the transport loss by recalibration arm, benefit probe (mean of 20 label draws; grey line: 90%)",
                  fontsize=9.5, color=INK)
     save(fig, out, "res_fig8_recovery.png")
+
+
+def recovery_panel(ax, d):
+    """Mean recovery fraction by label budget for one target and severity."""
+    arms = [("R3-adapt", "R3 re-tune (adaptation only)", SERIES[0]),
+            ("R3-pooled", "R3 re-tune (pooled; R4 isotonic coincides)", SERIES[1]), ("R5", "R5 probe refit", SERIES[6])]
+    den = (d.u_max - d.u_r0)
+    d = d.assign(rho=(d.u - d.u_r0) / den.where(den >= 0.005))
+    for arm, name, col in arms:
+        g = d[d.arm == arm].groupby("k").rho.mean()
+        if len(g):
+            ax.plot(g.index, g, marker="o", ms=3.5, color=col, label=name)
+    for arm, name, ls in (("R1", "R1 quantile-preserve (0 labels)", ":"), ("R2", "R2 importance weights (0 labels)", "--")):
+        v = d[d.arm == arm].rho.mean()
+        if np.isfinite(v):
+            ax.axhline(v, color=INK2, ls=ls, lw=1.2, label=name)
+    ax.axhline(0.9, color=AXIS, lw=1)
+    ax.axhline(0, color=AXIS, lw=0.8)
+    ax.set_xscale("log")
+    ax.set_ylim(-0.6, 1.1)
 
 
 def main() -> None:

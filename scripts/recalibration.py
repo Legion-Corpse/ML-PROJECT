@@ -13,6 +13,8 @@ Writes `recal.csv` (one row per arm, k and draw) and `severity.csv`.
 from __future__ import annotations
 
 import argparse
+import copy
+import warnings
 import zlib
 from pathlib import Path
 
@@ -20,6 +22,7 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from sklearn.decomposition import PCA
+from sklearn.exceptions import ConvergenceWarning
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
@@ -149,6 +152,7 @@ def run_target(analysis, features_root, pair, fam, target, seeds=SEEDS, n_draws=
 def r5(df, S, L, Z, h, fam, target, a, cal, ad, ad_is_tgt, ev, lam, base):
     """R5: refit the benefit probe on probe-train + a fit half; tune t on held-out calibration data."""
     tr = np.flatnonzero(source_mask(df, fam, "probe_train"))
+    base_model = fit_logreg(Z[tr], probe_labels(S[tr], L[tr], "benefit"), float(h["C"]))
     rows = []
     for k in R5_K:
         if k > len(ad):
@@ -160,7 +164,7 @@ def r5(df, S, L, Z, h, fam, target, a, cal, ad, ad_is_tgt, ev, lam, base):
             fit_rows = ad[fit]
             X = np.r_[tr, fit_rows]
             y = probe_labels(S[X], L[X], "benefit")
-            model = fit_logreg(Z[X], y, float(h["C"]))
+            model = refit_from(base_model, Z[X], y)
             counts = np.bincount(y, minlength=4)
             cal_keep = np.setdiff1d(cal, fit_rows)
             ch_t = ad[calh][ad_is_tgt[calh]]
@@ -172,6 +176,17 @@ def r5(df, S, L, Z, h, fam, target, a, cal, ad, ad_is_tgt, ev, lam, base):
             rows.append(dict(base, arm="R5", k=k, draw=d, new_labels=int(ad_is_tgt[pick].sum()),
                              u=utility(S[ev], L[ev], v_ev, t, lam), class_counts="/".join(map(str, counts))))
     return rows
+
+
+def refit_from(base, Z, y):
+    """Refit `base` on (Z, y) starting from its coefficients (same convex objective, fewer iterations)."""
+    m = copy.deepcopy(base)
+    if set(np.unique(y)) != set(m.classes_):
+        return fit_logreg(Z, y, m.C)
+    m.set_params(warm_start=True)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ConvergenceWarning)
+        return m.fit(Z, y)
 
 
 def main() -> None:

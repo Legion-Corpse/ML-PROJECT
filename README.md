@@ -50,15 +50,24 @@ scripts/
   resplit_questions.py   apply the PopQA source re-split to an existing questions.parquet (v1 -> v2)
   make_final_audit.py    stratified grader-audit sheet (non-test rows, verdict hidden)
   audit_grader.py        weighted grader error rates from the labelled audit sheet
+  build_outcomes.py      graded outcome table from both runs
+  train_probes.py        correctness and benefit probes for every layer x pooling
+  static_analysis.py     RQ1/RQ2 sweeps: routing curves, NRQ, FDA, TTR, decomposition, SRE
+  config_sweep.py        probe design factors under shift (H3, H4)
+  recalibration.py       RQ3 recalibration arms R0-R5 and measured severity
+  make_result_figures.py figures for the results document
+  build_docx.py          Markdown -> submission .docx
 notebooks/
   kaggle_pilot.ipynb     the pilot run on Kaggle (2xT4)
   kaggle_pilot_fallback.ipynb  the same pilot with the Qwen2.5-0.5B fallback
   kaggle_full_run.ipynb  full generation (run twice: small, then large)
 tests/                   pytest suite (no GPU or downloads needed)
+results/                 analysis outputs behind the results document
 docs/
   literature_review.pdf            Literature survey (15 papers) and research gap
   literature_review_addendum.md    Corrections, missing related work, revised D.2 text
   methodology_document.{md,docx,pdf}  Submitted methodology (authoritative spec)
+  results_document.{md,docx,pdf}      Results, discussion and inference
   METHODOLOGY.md                   Earlier working spec (superseded where they differ)
   PILOT_LOG.md                     Pilot results and gate decisions
   METHODOLOGY_CHANGES.md           Deviations from the submitted methodology

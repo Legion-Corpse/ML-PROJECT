@@ -53,3 +53,13 @@ See `docs/PILOT_LOG.md`: pilot 1 drew its rows from every split, which Section D
 - **Why:** on the final audit SciQ agreement is **82.8%** (Wilson 75.6–88.2%), so the whole interval is under the 90% line set in Section D.5. Almost every error is a false negative: correct paraphrases, synonyms and word forms that no safe rule can credit.
 - **What changed:** the confirmatory Family A targets are NQ-Open and HotpotQA (`FAMILY_A_CONFIRMATORY_TARGETS` in `cascade_shift/config.py`). SciQ answers are still generated and stored. SciQ results may be reported, labelled exploratory, with the grader's measured under-crediting stated next to them. The split construction is unchanged, so the question table does not change.
 - **Not done:** the grader was not refined again. Every change suggested by these rows would be tuned on the same rows that measure it, and no fresh audit is planned.
+
+## 8. Analysis as run (results document)
+
+`docs/results_document.md` reports the analysis below. Everything not listed here follows the submitted methodology.
+
+- **Probe fitting.** The C grid is fitted as a warm-started regularisation path (strong to weak penalty). The objective is convex, so this changes only the run time. The 5-seed probe fitting of Section D.2 is not repeated: L-BFGS on a fixed training set is deterministic, so seeds would not change the probe.
+- **RQ3 scope.** The recalibration arms R0–R4 use the seed-0 evaluation mixtures (20 label draws per budget), not all five seeds. R5 (probe refit) uses a reduced grid: $\alpha \in \{0.5, 1\}$, $k \in \{100, 250, 500, 1000\}$, 5 draws. Each refit is warm-started from the source probe. R5's two-level bootstrap is not computed. R6 is not run.
+- **Bootstrap.** Each severity is resampled independently, so intervals on differences between severities (FDA, the decomposition) are conservative rather than paired.
+- **Not run.** The streaming experiments of Section C.10 (scheduled and drift-triggered recalibration, hypothesis H6), the Llama replication, the MLP probe and the semantic-entropy baseline. They are listed as future work in the results document.
+- **Outputs.** `results/` holds every table behind the document: `probe_selection.csv` (train_probes.py), `static_points.csv`, `static_points_em.csv`, `static_boot.csv` and `curves.csv` (static_analysis.py), `config_sweep.csv` (config_sweep.py), and `recal.csv` and `severity.csv` (recalibration.py). The figures come from `scripts/make_result_figures.py`.
