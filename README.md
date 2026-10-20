@@ -46,6 +46,7 @@ scripts/
   run_generation.py      sharded, resumable generation for one model role
   pilot_report.py        pilot gates G1-G3, throughput, manual audit sheet
   write_manifest.py      write the run manifest
+  verify_run.py          integrity check of a downloaded generation run
 notebooks/
   kaggle_pilot.ipynb     the pilot run on Kaggle (2xT4)
   kaggle_pilot_fallback.ipynb  the same pilot with the Qwen2.5-0.5B fallback
