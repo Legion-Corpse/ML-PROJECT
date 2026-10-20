@@ -93,4 +93,13 @@ Throughput: small model 0.032 s/question (≈ 0.5 h for the full pool), large mo
 
 ## Full run: Qwen2.5-0.5B-Instruct → Qwen2.5-7B-Instruct
 
-Start: `notebooks/kaggle_full_run.ipynb`, run twice (`ROLE = "small"`, then `"large"`). Status: not yet run.
+Notebook: `notebooks/kaggle_full_run.ipynb`, run twice (`ROLE = "small"`, then `"large"`).
+
+**Run 1 (`small`), Kaggle version 3 (2026-10-20): generation completed, version marked failed.** All 31 shards finished (57,794 answers, features stored) in 2,292 s (0.040 s/question including features), and the manifest was written. The version then failed in the last cell (health check) with `ModuleNotFoundError: No module named 'cascade_shift'`: the notebook kernel could not see the editable install made after it started, while the generation scripts, which run as separate processes, could. The cell was never executed before the run (it was only syntax-checked). Fixed: the cell now adds the repository to `sys.path`, cannot fail the run, reports `STATUS: COMPLETE` or `INCOMPLETE`, and was tested against fabricated outputs in three cases (complete, incomplete, missing). Whether Kaggle kept the output files of a failed version is unknown; if not, run 1 must be repeated (about 40 minutes).
+
+Recorded from the log:
+- models: `Qwen/Qwen2.5-0.5B-Instruct` @ `7ae557604adf67be50417f59c2c2f167def9a775`, `Qwen/Qwen2.5-7B-Instruct` @ `a09a35458c702b33eeacc393d103063234e8bc28`
+- question table: 57,794 rows, SHA-256 starts `3ec7c7fd633793a7`
+- Kaggle environment: Python 3.13, torch 2.11.0+cu128, transformers 5.16.1
+
+**Split sizes differ from the methodology's text for PopQA.** After de-duplication PopQA has 12,794 questions, not about 14,000, so the source-test pool is **618** questions, not about 1,207, and each target band has 2,059 test questions, not about 2,353 (build log: source calibration 1,000, probe-train 3,000, probe-validation 500, test 618; bands: label pool 500, test 2,059 / 2,059 / 2,058). Family B mixtures of 1,200 queries and the Family B streams (1,000 to 1,100 source queries) need more source-test queries than exist, and `build_mixtures` would raise an error. Nothing has been analysed yet. Because generation covers every PopQA row, the source rows can be re-split offline without regenerating anything; a proposal is awaiting the user's decision.
