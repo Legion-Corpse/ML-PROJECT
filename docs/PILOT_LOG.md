@@ -97,11 +97,30 @@ Notebook: `notebooks/kaggle_full_run.ipynb`, run twice (`ROLE = "small"`, then `
 
 **Run 1 (`small`), Kaggle version 3 (2026-10-20): generation completed, version marked failed.** All 31 shards finished (57,794 answers, features stored) in 2,292 s (0.040 s/question including features), and the manifest was written. The version then failed in the last cell (health check) with `ModuleNotFoundError: No module named 'cascade_shift'`: the notebook kernel could not see the editable install made after it started, while the generation scripts, which run as separate processes, could. The cell was never executed before the run (it was only syntax-checked). Fixed: the cell now adds the repository to `sys.path`, cannot fail the run, reports `STATUS: COMPLETE` or `INCOMPLETE`, and was tested against fabricated outputs in three cases (complete, incomplete, missing). **Kaggle kept the output files of the failed version.** They were downloaded with `kaggle kernels output abhyudaygupta912/notebookfa373ef892 -p <dir>` (66 files, 2.1 GB) and verified with `scripts/verify_run.py --role small`: the question-table hash matches the manifest; 57,794 answers, unique and equal to the question table; shard counts match; features have shape (N, 7, 3, 896), fp16, layers {4, 7, 11, 14, 17, 21, 24}, are row-aligned with the answers and all finite; no empty answers (mean 4.32 answer tokens); 207 answers (0.36%) reached the 32-token cap and may be truncated. Run 1 does not need repeating.
 
-Small-model accuracy on the full pool (refined grader | previous grader): TriviaQA 0.153 | 0.149, SciQ 0.249 | 0.227, NQ-Open 0.051 | 0.044, HotpotQA 0.083 | 0.078, PopQA 0.095 | 0.093.
+*Correction:* an earlier version of this paragraph quoted small-model accuracy over the whole pool, which includes the test splits. No decision used those numbers, but the methodology forbids test outcomes from informing choices, so they were removed. `scripts/verify_run.py` and every summary below use non-test splits only (probe-train, probe-validation, calibration, label pool).
 
 **Greedy decoding is not exactly repeatable across batch sizes.** The same 2,500 pilot questions, answered here in batches of 2,000 against batches of 500 in pilot 2, gave slightly different accuracies (TriviaQA 0.126 against 0.134, SciQ 0.200 against 0.206, HotpotQA 0.056 against 0.060, NQ-Open and PopQA source unchanged), which is ordinary fp16 behaviour. The stored answers are the record; nothing downstream assumes that a rerun would reproduce them.
 
-**Keeping both runs retrievable.** `kaggle kernels output` returns the latest version of a notebook. Run 2 (`large`) should therefore go in a **new notebook** (import `kaggle_full_run.ipynb` again under a new name), not as another version of `notebookfa373ef892`, so that the small-model outputs stay the latest output of their notebook.
+**Run 2 (`large`): completed and verified.** It was run as a further version of `notebookfa373ef892`, so `kaggle kernels output` now returns the large-model files; the small-model files are only on Kaggle as the older Version 3 (this session holds a downloaded copy that disappears with the container). `scripts/verify_run.py --role large` passes: 57,794 answers, question-table hash identical to the small run (the two tables are byte-identical), 31 shards, 2 empty answers, 17 answers at the 32-token cap; the manifest records the same model revisions. The health-check cell of the notebook ran and printed `STATUS: COMPLETE`. Generation took 8,797 s (2.44 h, 0.152 s/question), so the whole full run cost about 3.1 GPU-hours (0.64 h small + 2.44 h large), against 7 planned.
+
+**Paired summary on non-test rows** (small = 0.5B, large = 7B; refined grader; p01 = escalation fixes an error, p10 = escalation breaks a correct answer; the 95% half-width of p01 is in brackets):
+
+| Group | n | acc small | acc large | gap | p01 | p10 |
+|---|---:|---:|---:|---:|---:|---:|
+| TriviaQA | 25,000 | 0.154 | 0.545 | 0.391 | 0.410 (±0.006) | 0.019 |
+| SciQ | 1,000 | 0.230 | 0.542 | 0.312 | 0.345 (±0.029) | 0.033 |
+| NQ-Open | 1,000 | 0.042 | 0.183 | 0.141 | 0.148 (±0.022) | 0.007 |
+| HotpotQA | 1,000 | 0.080 | 0.173 | 0.093 | 0.123 (±0.020) | 0.030 |
+| PopQA source | 4,500 | 0.096 | 0.238 | 0.143 | 0.159 (±0.011) | 0.016 |
+| PopQA T1 | 500 | 0.058 | 0.102 | 0.044 | 0.060 (±0.021) | 0.016 |
+| PopQA T2 | 500 | 0.092 | 0.094 | 0.002 | 0.038 (±0.017) | 0.036 |
+| PopQA T3 | 500 | 0.148 | 0.144 | −0.004 | 0.056 (±0.020) | 0.060 |
+
+- **G2 re-check on the full source (non-test): PASS** for TriviaQA (gap 0.391, p01 0.410) and PopQA (gap 0.143, p01 0.159, 4,500 rows), so the pilot's marginal PopQA result was not a small-sample accident.
+- **Family B targets have almost no headroom.** In bands T2 and T3 the large model is no better than the small one overall (gap about 0) and escalation breaks nearly as many answers as it fixes (p10 0.036 and 0.060). At λ = 0.2 the room left for any router, H = U_orc − U_triv, is only about 0.03, so the routing efficiency η and the Family B decomposition at high α will be noisy, and the Safe Routing Envelope for these targets may be empty. This is descriptive (label-pool rows), consistent with the capability and headroom story of H1, and not a reason to change the design.
+
+**Final grader audit: sizing problem.** Every answer on which the rules disagree, or that is accepted only through a relaxation, is flagged: 1,523 small-model and 1,469 large-model answers (2,702 distinct rows, 4.7% of the pool); 614 of them are relaxed acceptances. All flagged answers are ones the grader marked **correct**, so the audit question is the precision of those acceptances. The methodology (Section D.2) says to hand-label every one of them, which is not feasible. **Proposal, pending the user's decision:** label a stratified sample, for example 40 flagged answers and 60 unflagged answers per dataset and model (1,000 rows), which estimates the precision of the flagged acceptances and the miss rate of the unflagged ones with intervals of a few percentage points.
+
 
 Recorded from the log:
 - models: `Qwen/Qwen2.5-0.5B-Instruct` @ `7ae557604adf67be50417f59c2c2f167def9a775`, `Qwen/Qwen2.5-7B-Instruct` @ `a09a35458c702b33eeacc393d103063234e8bc28`

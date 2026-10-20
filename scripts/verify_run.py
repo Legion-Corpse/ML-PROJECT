@@ -3,7 +3,7 @@
     python -P scripts/verify_run.py --root <dir containing full/ and run/> --pair qwen05 --role small
 
 `-P` keeps the current directory off the import path, which matters for downloaded (untrusted) folders.
-Checks: question-table hash against the manifest, one answer per question, shard counts, and for the small
+Accuracy is shown for non-test splits only. Checks: question-table hash against the manifest, one answer per question, shard counts, and for the small
 role the stored features (shape, layers, row alignment, finiteness). Prints accuracy per dataset.
 """
 
@@ -73,11 +73,12 @@ def main() -> int:
         check("features all finite", bad_rows == 0, f"{bad_rows} bad rows")
         check("no NaN log-probabilities", int(df.mean_logprob.isna().sum()) == 0)
 
-    m = q.merge(df[["qid", "pred"]], on="qid")
+    # Accuracy is reported on non-test splits only: the methodology forbids test outcomes from informing any choice.
+    m = q[q.split != "test"].merge(df[["qid", "pred"]], on="qid")
     res = [grade(p, list(a), qq) for p, a, qq in zip(m.pred, m.answers, m.question)]
     m["correct"], m["relaxed"] = [r["correct"] for r in res], [r["relaxed"] for r in res]
     m["legacy"] = [_legacy_correct(p, list(a)) for p, a in zip(m.pred, m.answers)]
-    print(f"\n{args.role}-model accuracy (refined grader | previous grader | share of relaxed acceptances):")
+    print(f"\n{args.role}-model accuracy on NON-TEST splits (refined grader | previous grader | share of relaxed acceptances):")
     for ds, g in m.groupby("dataset"):
         print(f"     {ds:9s} n={len(g):6d}  {g.correct.mean():.3f} | {g.legacy.mean():.3f} | relaxed {g.relaxed.mean():.4f}")
     print("\nOVERALL:", "ALL CHECKS PASSED" if ok else "SOME CHECKS FAILED")
