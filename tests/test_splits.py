@@ -1,9 +1,11 @@
+import dataclasses
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from cascade_shift.config import SplitSizes
-from cascade_shift.data.splits import assign_splits, build_mixtures, dedup_questions
+from cascade_shift.data.splits import assign_splits, build_mixtures, dedup_questions, resplit_popqa_source
 
 SMALL = SplitSizes(
     triviaqa_probe_train=40, triviaqa_probe_val=10, triviaqa_calib=10, triviaqa_test=20,
@@ -94,3 +96,30 @@ def test_mixtures_are_nested_with_exact_proportions():
     assert t03 == list(mix[1.0][:15])
     with pytest.raises(ValueError):
         build_mixtures(src[:10], tgt, [0.0], n=50, seed=0)
+
+
+SMALL_V2 = dataclasses.replace(SMALL, popqa_v2_probe_train=25, popqa_v2_probe_val=8, popqa_v2_calib=10)
+
+
+def test_popqa_resplit_sizes_pilot_pinned_and_everything_else_unchanged():
+    v1 = assign_splits(_raw(), SMALL, seed=1)
+    v2 = resplit_popqa_source(v1, SMALL_V2, seed=1)
+    sel = (v1.dataset == "popqa") & (v1.band == "source")
+    assert v2[sel].split.value_counts().to_dict() == {"probe_train": 25, "probe_val": 8, "calib": 10, "test": 17}
+    assert (v2[sel & v1.pilot].split == "probe_train").all()  # pilot rows never reach calibration or test
+    pd.testing.assert_frame_equal(v1[~sel].reset_index(drop=True), v2[~sel].reset_index(drop=True))
+    pd.testing.assert_frame_equal(v1.drop(columns="split"), v2.drop(columns="split"))
+    assert set(v2.loc[sel, "qid"]) == set(v1.loc[sel, "qid"])
+
+
+def test_popqa_resplit_is_deterministic_and_seeded():
+    v1 = assign_splits(_raw(), SMALL, seed=1)
+    a, b = resplit_popqa_source(v1, SMALL_V2, seed=1), resplit_popqa_source(v1.sample(frac=1, random_state=4), SMALL_V2, seed=1)
+    pd.testing.assert_frame_equal(a.sort_values("qid").reset_index(drop=True), b.sort_values("qid").reset_index(drop=True))
+    assert not a.split.equals(resplit_popqa_source(v1, SMALL_V2, seed=2).split)
+
+
+def test_popqa_resplit_rejects_sizes_larger_than_the_pool():
+    v1 = assign_splits(_raw(), SMALL, seed=1)
+    with pytest.raises(ValueError):
+        resplit_popqa_source(v1, dataclasses.replace(SMALL_V2, popqa_v2_calib=100), seed=1)

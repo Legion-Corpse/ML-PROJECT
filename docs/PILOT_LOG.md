@@ -119,7 +119,7 @@ Notebook: `notebooks/kaggle_full_run.ipynb`, run twice (`ROLE = "small"`, then `
 - **G2 re-check on the full source (non-test): PASS** for TriviaQA (gap 0.391, p01 0.410) and PopQA (gap 0.143, p01 0.159, 4,500 rows), so the pilot's marginal PopQA result was not a small-sample accident.
 - **Family B targets have almost no headroom.** In bands T2 and T3 the large model is no better than the small one overall (gap about 0) and escalation breaks nearly as many answers as it fixes (p10 0.036 and 0.060). At λ = 0.2 the room left for any router, H = U_orc − U_triv, is only about 0.03, so the routing efficiency η and the Family B decomposition at high α will be noisy, and the Safe Routing Envelope for these targets may be empty. This is descriptive (label-pool rows), consistent with the capability and headroom story of H1, and not a reason to change the design.
 
-**Final grader audit: sizing problem.** Every answer on which the rules disagree, or that is accepted only through a relaxation, is flagged: 1,523 small-model and 1,469 large-model answers (2,702 distinct rows, 4.7% of the pool); 614 of them are relaxed acceptances. All flagged answers are ones the grader marked **correct**, so the audit question is the precision of those acceptances. The methodology (Section D.2) says to hand-label every one of them, which is not feasible. **Proposal, pending the user's decision:** label a stratified sample, for example 40 flagged answers and 60 unflagged answers per dataset and model (1,000 rows), which estimates the precision of the flagged acceptances and the miss rate of the unflagged ones with intervals of a few percentage points.
+**Final grader audit: sizing problem.** Every answer on which the rules disagree, or that is accepted only through a relaxation, is flagged: 1,523 small-model and 1,469 large-model answers (2,702 distinct rows, 4.7% of the pool); 614 of them are relaxed acceptances. All flagged answers are ones the grader marked **correct**, so the audit question is the precision of those acceptances. The methodology (Section D.2) says to hand-label every one of them, which is not feasible. *Resolved (user decision, 2026-10-20):* a stratified sample of non-test rows was labelled instead; see "Final grader audit" below.
 
 
 Recorded from the log:
@@ -127,4 +127,34 @@ Recorded from the log:
 - question table: 57,794 rows, SHA-256 starts `3ec7c7fd633793a7`
 - Kaggle environment: Python 3.13, torch 2.11.0+cu128, transformers 5.16.1
 
-**Split sizes differ from the methodology's text for PopQA.** After de-duplication PopQA has 12,794 questions, not about 14,000, so the source-test pool is **618** questions, not about 1,207, and each target band has 2,059 test questions, not about 2,353 (build log: source calibration 1,000, probe-train 3,000, probe-validation 500, test 618; bands: label pool 500, test 2,059 / 2,059 / 2,058). Family B mixtures of 1,200 queries and the Family B streams (1,000 to 1,100 source queries) need more source-test queries than exist, and `build_mixtures` would raise an error. Nothing has been analysed yet. Because generation covers every PopQA row, the source rows can be re-split offline without regenerating anything; a proposal is awaiting the user's decision.
+**Split sizes differ from the methodology's text for PopQA.** After de-duplication PopQA has 12,794 questions, not about 14,000, so the source-test pool is **618** questions, not about 1,207, and each target band has 2,059 test questions, not about 2,353 (build log: source calibration 1,000, probe-train 3,000, probe-validation 500, test 618; bands: label pool 500, test 2,059 / 2,059 / 2,058). Family B mixtures of 1,200 queries and the Family B streams (1,000 to 1,100 source queries) need more source-test queries than exist, and `build_mixtures` would raise an error. Nothing has been analysed yet. Because generation covers every PopQA row, the source rows can be re-split offline without regenerating anything. *Resolved (user decision, 2026-10-20):* the PopQA source rows were re-split to probe-train 2,200, probe-validation 400, calibration 700 and test 1,818, with pilot rows kept in probe-train and no outcome read (question table v2, SHA-256 starts `7f717cb57e4fe5f9`; details in [`METHODOLOGY_CHANGES.md`](METHODOLOGY_CHANGES.md), item 5). 1,818 source-test questions cover a 1,200-query mixture at every α.
+
+## Final grader audit (stratified, non-test rows, 2026-10-20)
+
+**Sample.** `scripts/make_final_audit.py` drew up to 40 flagged and 60 unflagged answers for each dataset × model (fewer flagged where the stratum is smaller), from non-test rows only: 896 rows standing for 65,600 answers (1,679 flagged). The sheet hides the grader's verdict and shuffles the rows. Sheet: [`final_audit_sheet.csv`](final_audit_sheet.csv); labels: [`final_audit_labels.csv`](final_audit_labels.csv).
+
+**Provenance and limits.** As in the pilot audit, the labels were assigned in a single pass, every row without seeing `auto_correct`, judging whether the prediction states a correct answer, with the gold aliases as the main reference and general knowledge for equivalences. Answers coarser than the gold were marked incorrect. The `borderline` column marks 48 rows marked incorrect that are arguably acceptable and 37 rows marked correct that are arguable. This is not an independent audit.
+
+**Results** (`python scripts/audit_grader.py --labels docs/final_audit_labels.csv`; weighted, Wilson 95% intervals at the Kish effective n):
+
+| | Agreement | Precision of flagged acceptances | False negatives among rejected | False positives among unflagged accepted |
+|---|---:|---:|---:|---:|
+| All | **96.1%** (92.6–98.0) | 91.8% (85.5–95.5) | 5.4% (2.8–10.3) | 0.0% (0–6.8) |
+| Large model | 95.9% (90.2–98.3) | 97.0% (88.7–99.3) | 8.3% (3.6–18.1) | 0.0% |
+| Small model | 96.4% (90.8–98.6) | 86.1% (75.7–92.4) | 3.8% (1.4–10.1) | 0.0% |
+| TriviaQA | 96.6% (91.8–98.6) | 93.0% | 5.2% | 0.0% |
+| NQ-Open | 95.9% (90.8–98.2) | 97.3% | 4.5% | 0.0% |
+| HotpotQA | 93.2% (87.4–96.5) | 87.1% | 7.5% | 0.0% |
+| PopQA | 97.1% (92.5–98.9) | **72.5%** (59.9–82.3) | 2.8% | 0.0% |
+| SciQ | **82.8%** (75.6–88.2) | 98.9% | **28.0%** (19.3–38.9) | 0.0% |
+
+Sensitivity to the borderline rows: counting the arguable-correct rows as wrong (strict) gives 96.4% overall and SciQ 89.6%; counting the arguable-wrong rows as correct (lenient) gives 93.1% overall and SciQ 68.7%. SciQ is under 90% in both.
+
+**Decisions.**
+- **G1 overall: PASS on the point estimate** (96.1% against the 95% criterion), with an interval that reaches down to 92.6%.
+- **SciQ is dropped from the confirmatory analysis** (Section D.5 fallback "drop SciQ if below 90%"; the whole interval is under 90%). It stays in the data as an exploratory target; see [`METHODOLOGY_CHANGES.md`](METHODOLOGY_CHANGES.md), item 7. Of its 22 false negatives in the sample, 4 are word forms (`nucleus`/`nuclei`, `Allergy`/`allergies`, `Mollusca`/`mollusks`, a misspelt gold), 6 drop a word of a multi-word gold (`Exothermic` for `exothermic process`, `Direction` for `direction of force`) or list it differently (`Glucagon, insulin`), and 12 are synonyms or explanations (`Edema` for `swelling`, `Electricity` for `electrical energy`, `Newton's Third Law` for the gold `symmetry in forces`). SciQ golds are short phrases from a textbook passage, and the models answer in their own words.
+- **The grader is not changed again.** A fix motivated by these rows would be measured on the same rows.
+
+**Known biases to carry into the analysis.**
+- **The grader under-credits.** Weighted accuracy from the labels exceeds the grader's in every dataset × model, by 1 to 8 points outside SciQ (HotpotQA large +7.9, NQ-Open large +6.5, the others +1.0 to +4.8) and by 12.5 (small) and 21.6 (large) points on SciQ. The bias is larger for the large model, so small-to-large gaps and p01 are understated, by different amounts per dataset. Because each sampled stratum is small, these are rough estimates. Analyses compare the same grader across shift levels, but the size of Δcap in RQ2 depends on the dataset mix, so this is reported as a limitation.
+- **PopQA flagged acceptances are often wrong (72.5%).** Most false positives are a short alias inside a different entity (`football` in `American football`, the surname alias `Gray` in `George Gray`, `Bachchan` in `Ram Bachchan`) or a sentence that names the gold but asserts something false (`Mendoza is the capital of Argentina.`). Flagged answers are only 1.4% of PopQA non-test answers (134 of 9,600), so the effect on PopQA accuracy is under one point.

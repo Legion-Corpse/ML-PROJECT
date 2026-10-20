@@ -57,6 +57,10 @@ DATASETS: tuple[str, ...] = tuple(DATASET_SOURCES)
 
 FAMILY_A_SOURCE = "triviaqa"
 FAMILY_A_TARGETS: tuple[str, ...] = ("nq_open", "sciq", "hotpotqa")
+# G1 fallback (final grader audit, docs/PILOT_LOG.md): SciQ agreement 82.8% < 90%, so SciQ is exploratory only.
+# FAMILY_A_TARGETS still drives split construction, which keeps the question table unchanged.
+FAMILY_A_CONFIRMATORY_TARGETS: tuple[str, ...] = ("nq_open", "hotpotqa")
+EXPLORATORY_TARGETS: tuple[str, ...] = ("sciq",)
 FAMILY_B_DATASET = "popqa"
 POPQA_BANDS: tuple[str, ...] = ("source", "T1", "T2", "T3")
 
@@ -76,6 +80,11 @@ class SplitSizes:
     popqa_probe_val: int = 500
     popqa_calib: int = 1_000
     popqa_band_label_pool: int = 500
+    # Family B source re-split (v2): the de-duplicated PopQA source has 5,118 rows, so the v1 sizes left only
+    # 618 test questions, fewer than the 1,200-query mixtures and the streams need. Test is the remainder (1,818).
+    popqa_v2_probe_train: int = 2_200
+    popqa_v2_probe_val: int = 400
+    popqa_v2_calib: int = 700
     pilot_per_dataset: int = 500
 
 

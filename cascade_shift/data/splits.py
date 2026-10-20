@@ -142,3 +142,32 @@ def build_mixtures(
             raise ValueError(f"alpha={a}: need {n_s} source / {n_t} target, have {len(src)} / {len(tgt)}")
         out[float(a)] = np.concatenate([src[:n_s], tgt[:n_t]])
     return out
+
+
+def resplit_popqa_source(q: pd.DataFrame, sizes: SplitSizes = SPLIT_SIZES, seed: int = DATA_SEED) -> pd.DataFrame:
+    """Family B source re-split (v2), applied to the output of `assign_splits` (v1).
+
+    Only the PopQA source rows change. Pilot rows stay in probe_train (so no pilot outcome can reach
+    calibration or test); the remaining rows are shuffled with a seeded generator that never looks at an
+    outcome and allocated to probe_train, probe_val and calib in the sizes of `SplitSizes.popqa_v2_*`; the
+    rest is test. Every other row, and every column except `split`, is unchanged.
+    """
+    out = q.copy()
+    mask = (out["dataset"] == FAMILY_B_DATASET) & (out["band"] == "source")
+    src = out[mask]
+    pilot = src[src["pilot"]]
+    if not (pilot["split"] == "probe_train").all():
+        raise ValueError("pilot rows of the PopQA source must be probe_train rows")
+    rest = src[~src["pilot"]].sort_values("qid", kind="stable")
+    n_tr = sizes.popqa_v2_probe_train - len(pilot)
+    cuts = np.cumsum([n_tr, sizes.popqa_v2_probe_val, sizes.popqa_v2_calib])
+    if n_tr < 0 or cuts[-1] >= len(rest) + 1:
+        raise ValueError(f"PopQA source has {len(src)} rows ({len(pilot)} pilot); too few for the v2 sizes")
+    order = rest.index.to_numpy()[_rng(seed, FAMILY_B_DATASET, "resplit").permutation(len(rest))]
+    new = pd.Series("test", index=src.index, dtype=object)
+    new[pilot.index] = "probe_train"
+    new[order[:cuts[0]]] = "probe_train"
+    new[order[cuts[0]:cuts[1]]] = "probe_val"
+    new[order[cuts[1]:cuts[2]]] = "calib"
+    out.loc[mask, "split"] = new
+    return out

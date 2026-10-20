@@ -47,6 +47,9 @@ scripts/
   pilot_report.py        pilot gates G1-G3, throughput, manual audit sheet
   write_manifest.py      write the run manifest
   verify_run.py          integrity check of a downloaded generation run
+  resplit_questions.py   apply the PopQA source re-split to an existing questions.parquet (v1 -> v2)
+  make_final_audit.py    stratified grader-audit sheet (non-test rows, verdict hidden)
+  audit_grader.py        weighted grader error rates from the labelled audit sheet
 notebooks/
   kaggle_pilot.ipynb     the pilot run on Kaggle (2xT4)
   kaggle_pilot_fallback.ipynb  the same pilot with the Qwen2.5-0.5B fallback
@@ -60,6 +63,8 @@ docs/
   PILOT_LOG.md                     Pilot results and gate decisions
   METHODOLOGY_CHANGES.md           Deviations from the submitted methodology
   pilot_audit_labels.csv           Pilot-1 grader audit labels
+  final_audit_sheet.csv            Final grader audit sample (896 rows)
+  final_audit_labels.csv           Final grader audit labels
   figures/                         Architecture figures
   PROJECT_PLAN.md                  Scope, Kaggle compute plan, phases, next steps
 ```

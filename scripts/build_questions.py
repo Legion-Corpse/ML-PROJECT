@@ -10,7 +10,7 @@ from pathlib import Path
 
 from cascade_shift.config import DATA_SEED
 from cascade_shift.data.loaders import load_dataset_frame
-from cascade_shift.data.splits import assign_splits
+from cascade_shift.data.splits import assign_splits, resplit_popqa_source
 
 
 def main() -> None:
@@ -28,7 +28,8 @@ def main() -> None:
 
     import pandas as pd
 
-    questions = assign_splits(pd.concat(frames, ignore_index=True), seed=args.seed)
+    # v1 split (as used for the pilots and the generation run), then the Family B source re-split (v2)
+    questions = resplit_popqa_source(assign_splits(pd.concat(frames, ignore_index=True), seed=args.seed), seed=args.seed)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     questions.to_parquet(args.out, index=False)
 

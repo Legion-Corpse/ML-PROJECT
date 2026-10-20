@@ -33,3 +33,23 @@ Not fixed, because no safe rule exists: paraphrases and coarser answers (`Cathol
 ## 4. Pilot 1 used the earlier row selection
 
 See `docs/PILOT_LOG.md`: pilot 1 drew its rows from every split, which Section D.5 does not allow. The fallback decision was triggered by that sample. Pilot 2 follows the protocol, and the choice of pair rests on pilot 2.
+
+## 5. PopQA source re-split (question table v2)
+
+- **Why:** after de-duplication PopQA has 12,794 questions, not about 14,000, so the source-test pool held 618 questions. Family B mixtures (1,200 queries) and streams need more source-test queries than that.
+- **What changed:** only the 5,118 PopQA *source* rows are re-assigned (`resplit_popqa_source` in `cascade_shift/data/splits.py`, run by `scripts/build_questions.py` and, for an existing table, `scripts/resplit_questions.py`). New sizes: probe-train **2,200**, probe-validation **400**, calibration **700**, test **1,818** (before: 3,000 / 500 / 1,000 / 618). The pilot rows stay in probe-train; the other rows are shuffled with the data seed. Every other row, including the PopQA target bands, keeps its v1 split.
+- **Outcome-blind:** the re-split uses only row ids and the seed. It was decided from the row counts in the build log, before any analysis, and no model answer or grade was read to choose it.
+- **Table hashes:** v1 (used by generation and recorded in the run manifests) starts `3ec7c7fd633793a7`; v2 (used by every analysis) starts `7f717cb57e4fe5f9`. Both have the same 57,794 qids, so the stored answers and features join to v2 unchanged; `scripts/verify_run.py` should be run against v1, because it checks the manifest hash.
+- **Effect on the text of the proposal:** the PopQA split sizes in Section B.2 are superseded by the numbers above.
+
+## 6. Final grader audit is a stratified sample, not every flagged answer
+
+- **Why:** Section D.2 says to hand-label every flagged answer. On non-test rows of the full run 1,679 answers are flagged (2,702 distinct rows over the whole pool), which is not feasible.
+- **What was done:** `scripts/make_final_audit.py` drew, per dataset × model, up to 40 flagged and 60 unflagged answers from **non-test rows only** (896 rows, seed 20261020), in shuffled order and with the grader's verdict hidden. `scripts/audit_grader.py` weights each row by stratum size / rows sampled and reports Wilson intervals at the Kish effective sample size.
+- **Labels:** assigned in a single pass, blind to the grader's verdict. This is not an independent audit; see `docs/PILOT_LOG.md`.
+
+## 7. SciQ is exploratory only (the D.5 G1 fallback: "drop SciQ if below 90%")
+
+- **Why:** on the final audit SciQ agreement is **82.8%** (Wilson 75.6–88.2%), so the whole interval is under the 90% line set in Section D.5. Almost every error is a false negative: correct paraphrases, synonyms and word forms that no safe rule can credit.
+- **What changed:** the confirmatory Family A targets are NQ-Open and HotpotQA (`FAMILY_A_CONFIRMATORY_TARGETS` in `cascade_shift/config.py`). SciQ answers are still generated and stored. SciQ results may be reported, labelled exploratory, with the grader's measured under-crediting stated next to them. The split construction is unchanged, so the question table does not change.
+- **Not done:** the grader was not refined again. Every change suggested by these rows would be tuned on the same rows that measure it, and no fresh audit is planned.
