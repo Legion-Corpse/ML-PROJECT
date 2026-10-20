@@ -24,6 +24,13 @@ PAIRS: dict[str, ModelPair] = {
         large="Qwen/Qwen2.5-7B-Instruct",
         small_layers=(4, 8, 12, 16, 20, 24, 28),
     ),
+    # G2 fallback (methodology D.5): Qwen2.5-0.5B has 24 layers, width 896; 7 evenly spaced layers.
+    "qwen05": ModelPair(
+        name="qwen05",
+        small="Qwen/Qwen2.5-0.5B-Instruct",
+        large="Qwen/Qwen2.5-7B-Instruct",
+        small_layers=(4, 7, 11, 14, 17, 21, 24),
+    ),
     "llama": ModelPair(
         name="llama",
         small="meta-llama/Llama-3.2-1B-Instruct",
