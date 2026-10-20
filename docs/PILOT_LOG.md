@@ -23,7 +23,7 @@ Throughput: small model 0.064 s/question (≈ 1.0 h for the full pool), large mo
 
 | Gate | Result |
 |---|---|
-| G1 grader | pending: manual audit sheet to be filled (250 rows) |
+| G1 grader | **MARGINAL**: 238/250 = 95.2% agreement (Wilson 95% interval 91.8–97.2%) with labels from a single labelling pass, not an independent audit (see below); SciQ 88% is under the 90% fallback line |
 | G2 headroom, TriviaQA | PASS (p01 0.21, gap 0.176) |
 | G2 headroom, PopQA source | **FAIL** (p01 0.084, gap 0.065; n = 214, so intervals are wide) |
 | G3 probe | PASS (0.845 ≥ 0.75) |
@@ -37,7 +37,22 @@ Throughput: small model 0.064 s/question (≈ 1.0 h for the full pool), large mo
 2. If it fails G3, keep 1.5B → 7B for the full run, report Family B as a documented low-headroom condition, and do not change the design afterwards.
 3. If both pairs fail G2 on PopQA, keep the pair with the higher G3 AUROC and report the same limitation.
 
-The G1 audit is completed first, because it can change the accuracies above (for example by revealing that the grader under-credits correct answers on NQ-Open and PopQA).
+### G1 grader audit (pilot 1 sheet, 250 rows)
+
+**Provenance and limits.** The `manual_correct` labels were assigned in a single pass. Each prediction was judged on whether it states a correct answer, with the gold aliases as the main reference and general knowledge for equivalences. This is not an independent audit, so the gate is provisional and the methodology's wording ("hand-labelled") is not met. Labels and notes are in [`pilot_audit_labels.csv`](pilot_audit_labels.csv), where `row` is the position in the original `audit.csv`. A human spot-check of the 12 disagreements and 11 borderline rows, about 5 minutes, would close most of the gap.
+
+| | Agreement | Notes |
+|---|---:|---|
+| Overall | 238/250 = 95.2% (Wilson 91.8–97.2%) | the interval straddles the 95% criterion |
+| TriviaQA | 100% | |
+| HotpotQA, NQ-Open, PopQA | 96% each | |
+| SciQ | **88%** | below the 90% fallback line |
+| False positives | 0 | the grader never credited a wrong answer |
+| False negatives | 12 (7 large, 5 small) | the only kind of error found |
+
+Of the 12 false negatives: 4 are answers inside a sentence or list (the five-extra-word limit, or the comma rule), 3 are word-form or number mismatches (`7`/`seven`, `reactants`/`reactant`, `Son`/`His son`), 3 are synonyms or paraphrases of the gold, one is a gold alias gap (`Catholic` vs `Catholic Church`), and one is gold noise (`Gene therapy` marked wrong against gold `viral therapy`). Eleven further rows were marked incorrect but are arguably acceptable (coarser or less specific than the gold); if all were counted correct, agreement would be 227/250 = 90.8%. On this sample the grader under-credits: 18.8% accuracy by the grader against 23.6% by the labels, with the largest gap on SciQ (44% vs 56%).
+
+**Not yet decided:** whether to refine the grader (Section D.5 fallback: normalisation and alias handling; drop SciQ if still below 90%). Candidate refinements that fix the observed errors without crediting wrong answers: number words to digits, plural folding, accepting a comma list when every item matches an alias, and a longer extra-word limit for sentence answers. Any change alters the grader description in Section C.1 of the methodology document, so it needs the user's decision first.
 
 ## Pilot 2: Qwen2.5-0.5B-Instruct → Qwen2.5-7B-Instruct
 
