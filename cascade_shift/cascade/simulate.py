@@ -73,8 +73,8 @@ def random_frontier(s, l, r) -> np.ndarray:
     return s.mean() + np.asarray(r) * (l.mean() - s.mean())
 
 
-def best_threshold(s, l, v, lam: float) -> float:
-    """Threshold maximising U_lambda on this set.
+def best_threshold(s, l, v, lam: float, w=None) -> float:
+    """Threshold maximising U_lambda on this set (optionally with per-query weights `w`).
 
     Only cut points between distinct score values are achievable; the returned threshold is the
     midpoint of the chosen gap (+inf = never escalate, -inf = always escalate). Ties in utility go to
@@ -84,7 +84,12 @@ def best_threshold(s, l, v, lam: float) -> float:
     n = len(s)
     order = np.argsort(-v, kind="stable")
     vs = v[order]
-    u = _topk_accuracy(s, l, v) - lam * np.arange(n + 1) / n
+    if w is None:
+        u = _topk_accuracy(s, l, v) - lam * np.arange(n + 1) / n
+    else:
+        w = np.asarray(w, dtype=float)[order]
+        cum = np.concatenate([[0.0], np.cumsum(w * (l - s)[order])])
+        u = (np.sum(w * s[order]) + cum - lam * np.concatenate([[0.0], np.cumsum(w)])) / w.sum()
     valid = np.ones(n + 1, dtype=bool)
     valid[1:n] = vs[:-1] > vs[1:]
     k = int(np.flatnonzero(valid)[np.argmax(u[valid])])

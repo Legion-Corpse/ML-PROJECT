@@ -1,0 +1,96 @@
+"""Shared selectors for the two shift families (methodology B.2, D.1).
+
+Family A: TriviaQA source, NQ-Open / HotpotQA targets (SciQ exploratory).
+Family B: PopQA source band, popularity bands T1 > T2 > T3 as targets.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from cascade_shift.config import (
+    EXPLORATORY_TARGETS,
+    FAMILY_A_CONFIRMATORY_TARGETS,
+    FAMILY_A_SOURCE,
+    FAMILY_B_DATASET,
+)
+
+FAMILIES: dict[str, dict] = {
+    "A": {"targets": FAMILY_A_CONFIRMATORY_TARGETS + EXPLORATORY_TARGETS, "mix_n": 3000, "adapt_n": 1000},
+    "B": {"targets": ("T1", "T2", "T3"), "mix_n": 1200, "adapt_n": 500},
+}
+ALPHAS: tuple[float, ...] = tuple(round(0.1 * i, 1) for i in range(11))
+LAMBDAS: tuple[float, ...] = (0.05, 0.1, 0.2, 0.3, 0.5)
+HEADLINE_LAMBDA = 0.2
+BUDGETS: tuple[float, ...] = (0.2, 0.4)
+SEEDS: tuple[int, ...] = (0, 1, 2, 3, 4)
+
+
+def family_mask(df: pd.DataFrame, family: str) -> np.ndarray:
+    if family == "A":
+        return (df["dataset"] != FAMILY_B_DATASET).to_numpy()
+    return (df["dataset"] == FAMILY_B_DATASET).to_numpy()
+
+
+def source_mask(df: pd.DataFrame, family: str, split: str) -> np.ndarray:
+    if family == "A":
+        m = df["dataset"] == FAMILY_A_SOURCE
+    else:
+        m = (df["dataset"] == FAMILY_B_DATASET) & (df["band"] == "source")
+    return (m & (df["split"] == split)).to_numpy()
+
+
+def target_mask(df: pd.DataFrame, family: str, target: str, split: str) -> np.ndarray:
+    if family == "A":
+        m = df["dataset"] == target
+    else:
+        m = (df["dataset"] == FAMILY_B_DATASET) & (df["band"] == target)
+    return (m & (df["split"] == split)).to_numpy()
+
+
+def is_exploratory(target: str) -> bool:
+    return target in EXPLORATORY_TARGETS
+
+
+def load_family(analysis: Path, fam: str):
+    """Outcomes joined to the family's probe scores; escalation scores per router; headline probe rows."""
+    out = pd.read_parquet(analysis / "outcomes.parquet")
+    sel = pd.read_csv(analysis / "probe_selection.csv")
+    sc = pd.read_parquet(analysis / f"scores_{fam}.parquet")
+    df = out.merge(sc, on="qid", how="inner", validate="one_to_one")
+    head = sel[(sel.family == fam) & sel.headline].set_index("target")
+    v = {}
+    for t in ("benefit", "correctness"):
+        v[t] = df[f"{t}_L{int(head.loc[t, 'layer'])}_{head.loc[t, 'pooling']}"].to_numpy(float)
+    big = 1e6  # an empty answer has no log-probability: it gets the maximum escalation score (C.2)
+    for name, col in (("logprob_mean", "mean_logprob"), ("logprob_min", "min_logprob")):
+        x = -df[col].to_numpy(float)
+        v[name] = np.where(np.isfinite(x) & ~df["empty_small"].to_numpy(), x, big)
+    return df, v, head
+
+
+def mixture_orders(df, fam, target, variant, seed):
+    """Positions of source-test and target-test rows, in the order mixtures take prefixes of them."""
+    rng = np.random.default_rng(seed)
+    src = np.flatnonzero(source_mask(df, fam, "test"))
+    tgt = np.flatnonzero(target_mask(df, fam, target, "test"))
+    src = rng.permutation(src)
+    if variant == "drawn":
+        tgt = rng.permutation(tgt)
+    else:  # relation-stratified: weighted sampling without replacement towards the source relation mix
+        p_src = df["relation"].iloc[src].value_counts(normalize=True)
+        p_tgt = df["relation"].iloc[tgt].value_counts(normalize=True)
+        w = (df["relation"].iloc[tgt].map(p_src).fillna(0) / df["relation"].iloc[tgt].map(p_tgt)).to_numpy()
+        key = np.where(w > 0, rng.random(len(tgt)) ** (1 / np.where(w > 0, w, 1)), -1.0)
+        tgt = tgt[np.argsort(-key, kind="stable")]
+    return src, tgt
+
+
+def mixture(src, tgt, alpha, n, seed):
+    n_t = int(round(alpha * n))
+    idx = np.concatenate([src[: n - n_t], tgt[:n_t]])
+    # a fixed random order breaks exact score ties (methodology C.6)
+    return idx[np.random.default_rng(10_000 + seed).permutation(len(idx))], n - n_t

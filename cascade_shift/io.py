@@ -70,6 +70,15 @@ def load_features(root, pair: str, dataset: str) -> tuple[np.ndarray, np.ndarray
             parts[0]["layers"])
 
 
+def load_all_features(root, pair: str, qids: pd.Series) -> tuple[np.ndarray, np.ndarray]:
+    """Features [N, L, 3, d] float16 aligned with `qids` (dataset = qid prefix), and the stored layers."""
+    parts, layers = {}, None
+    for ds in sorted(qids.str.split(":").str[0].unique()):
+        q, f, layers = load_features(root, pair, ds)
+        parts.update(zip(q.tolist(), f))
+    return np.stack([parts[q] for q in qids]), layers
+
+
 def merge_generations(questions: pd.DataFrame, small: pd.DataFrame, large: pd.DataFrame) -> pd.DataFrame:
     """Join small and large generations onto the question table and grade both (inner join on qid)."""
     def graded(df: pd.DataFrame, role: str) -> pd.DataFrame:
