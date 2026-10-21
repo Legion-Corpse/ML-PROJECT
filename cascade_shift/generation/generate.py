@@ -68,3 +68,30 @@ def generate_answers(model, tokenizer, prompts: Sequence[str], batch_size: int,
                 "raw_gen": tokenizer.decode(gen[row], skip_special_tokens=True),
             }
     return results  # type: ignore[return-value]
+
+
+def generate_samples(model, tokenizer, prompts: Sequence[str], n_samples: int, temperature: float,
+                     batch_size: int, max_new_tokens: int = MAX_NEW_TOKENS, seed: int = 0) -> list[list[str]]:
+    """`n_samples` sampled answers per prompt (multinomial sampling at `temperature`, top-p and top-k
+    disabled), truncated like the greedy answers. Used for the semantic-entropy baseline."""
+    import torch
+
+    stops = stop_token_ids(model, tokenizer)
+    decode = lambda ids: tokenizer.decode(ids, skip_special_tokens=False)  # noqa: E731
+    results: list[list[str]] = [[] for _ in prompts]
+    for start in range(0, len(prompts), batch_size):
+        idx = list(range(start, min(start + batch_size, len(prompts))))
+        enc = tokenizer([prompts[i] for i in idx], return_tensors="pt", padding=True,
+                        add_special_tokens=False).to(model.device)
+        torch.manual_seed(seed + start)
+        with torch.no_grad():
+            out = model.generate(
+                **enc, max_new_tokens=max_new_tokens, do_sample=True, temperature=temperature, top_p=1.0,
+                top_k=0, num_return_sequences=n_samples, repetition_penalty=1.0,
+                pad_token_id=tokenizer.pad_token_id,
+            )
+        gen = out[:, enc["input_ids"].shape[1]:].tolist()
+        for row, ids in enumerate(gen):
+            answer = truncate_answer_ids(ids, decode, stops)
+            results[idx[row // n_samples]].append(tokenizer.decode(answer, skip_special_tokens=True).strip())
+    return results

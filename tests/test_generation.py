@@ -8,7 +8,7 @@ transformers = pytest.importorskip("transformers")
 tokenizers = pytest.importorskip("tokenizers")
 
 from cascade_shift.generation.features import extract_features  # noqa: E402
-from cascade_shift.generation.generate import generate_answers, truncate_answer_ids  # noqa: E402
+from cascade_shift.generation.generate import generate_answers, generate_samples, truncate_answer_ids  # noqa: E402
 from cascade_shift.generation.prompts import FEWSHOT, SYSTEM_PROMPT, build_messages, render_prompt  # noqa: E402
 
 WORDS = ["system", "user", "assistant", ":", "what", "is", "the", "capital", "of", "france", "paris",
@@ -103,3 +103,11 @@ def test_empty_answer_falls_back_to_prompt_state(tiny):
     feats, stats = extract_features(model, [[5, 6, 7]], [[]], (2,), batch_size=1, pad_id=0)
     assert stats["empty"][0] and np.isnan(stats["mean_logprob"][0])
     assert np.array_equal(feats[0, 0, 0], feats[0, 0, 1]) and np.array_equal(feats[0, 0, 0], feats[0, 0, 2])
+
+
+def test_samples_shape_order_and_seed(tiny):
+    model, tok = tiny
+    prompts = [render_prompt(tok, q) for q in ["what is mars ?", "who wrote it ?", "what ?"]]
+    a = generate_samples(model, tok, prompts, n_samples=4, temperature=1.0, batch_size=2, max_new_tokens=6)
+    b = generate_samples(model, tok, prompts, n_samples=4, temperature=1.0, batch_size=2, max_new_tokens=6)
+    assert [len(x) for x in a] == [4, 4, 4] and a == b

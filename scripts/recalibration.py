@@ -6,7 +6,7 @@ For every family, target, severity and seed (drawn mixtures, headline lambda), a
 drawn from the source calibration split and the target label pool in proportions (1 - alpha, alpha).
 Arms: R0 frozen; R1 quantile-preserve; R2 importance-weighted re-tune; R3 threshold re-tune
 (adaptation-only and pooled); R4 isotonic benefit recalibration; R5 probe refit (benefit probe,
-reduced grid: alpha in {0.5, 1}, seed 0, k in {100, 250, 500, 1000}, 5 draws).
+every severity and budget, on the seeds given by --r5-seeds).
 Writes `recal.csv` (one row per arm, k and draw) and `severity.csv`.
 """
 
@@ -42,7 +42,7 @@ from cascade_shift.analysis import (
     target_mask,
 )
 from cascade_shift.cascade.metrics import auroc
-from cascade_shift.cascade.simulate import best_threshold, budget_threshold, u_star, utility
+from cascade_shift.cascade.simulate import best_threshold, budget_threshold, u_star, utility, utility_refs
 from cascade_shift.config import PAIRS
 from cascade_shift.io import load_all_features
 from cascade_shift.probes.linear import POOLINGS, escalation_score, fit_logreg, probe_labels, standardise
@@ -50,7 +50,7 @@ from cascade_shift.probes.linear import POOLINGS, escalation_score, fit_logreg, 
 BUDGETS_K = (10, 25, 50, 100, 250, 500, 1000)
 N_DRAWS = 20
 ROUTERS = ("benefit", "correctness")
-R5_ALPHAS, R5_K, R5_DRAWS = (0.5, 1.0), (100, 250, 500, 1000), 5
+R5_SEEDS = (0,)  # probe refits are the expensive arm: one mixture seed, every severity and budget
 
 
 def rng_for(*keys) -> np.random.Generator:
@@ -81,7 +81,7 @@ def pooled_weights(n_cal, n_tgt):
     return n_cal / n_tgt if n_tgt else 0.0
 
 
-def run_target(analysis, features_root, pair, fam, target, seeds=SEEDS, n_draws=N_DRAWS):
+def run_target(analysis, features_root, pair, fam, target, seeds=SEEDS, n_draws=N_DRAWS, r5_seeds=R5_SEEDS):
     lam = HEADLINE_LAMBDA
     df, V, head = load_family(analysis, fam)
     S, L = df["s"].to_numpy(), df["l"].to_numpy()
@@ -98,6 +98,8 @@ def run_target(analysis, features_root, pair, fam, target, seeds=SEEDS, n_draws=
         pi = POOLINGS.index(head.loc[router, "pooling"])
         Z[router] = standardise(feats[:, li, pi, :].astype(np.float32), source_mask(df, fam, "probe_train"))
     del feats
+    tr = np.flatnonzero(source_mask(df, fam, "probe_train"))
+    base_model = fit_logreg(Z["benefit"][tr], probe_labels(S[tr], L[tr], "benefit"), float(head.loc["benefit", "C"]))
     rows, sev = [], []
     for seed in seeds:
         src, tgt = mixture_orders(df, fam, target, "drawn", seed)
@@ -116,7 +118,8 @@ def run_target(analysis, features_root, pair, fam, target, seeds=SEEDS, n_draws=
                 u_max = u_star(se, le, ve, lam)
                 t_s = best_threshold(S[cal], L[cal], v[cal], lam)
                 u0 = utility(se, le, ve, t_s, lam)
-                base = dict(family=fam, target=target, seed=seed, alpha=a, router=router, u_max=u_max, u_r0=u0)
+                base = dict(family=fam, target=target, seed=seed, alpha=a, router=router, u_max=u_max, u_r0=u0,
+                            u_triv=utility_refs(se, le, lam)[0])
                 rows.append(dict(base, arm="R0", k=0, draw=0, new_labels=0, u=u0))
                 r_s = float((v[cal] > t_s).mean())
                 rows.append(dict(base, arm="R1", k=0, draw=0, new_labels=0, u=utility(se, le, ve, budget_threshold(v[ad], r_s), lam)))
@@ -144,21 +147,19 @@ def run_target(analysis, features_root, pair, fam, target, seeds=SEEDS, n_draws=
                         rows.append(dict(meta, arm="R3-pooled", u=utility(se, le, ve, t3p, lam)))
                         rule = isotonic_threshold_rule(v[pool_idx], (L - S)[pool_idx], pw, lam)
                         rows.append(dict(meta, arm="R4", u=u_rule(se, le, rule(ve), lam)))
-                if router == "benefit" and seed == 0 and a in R5_ALPHAS:
-                    rows += r5(df, S, L, Z[router], head.loc[router], fam, target, a, cal, ad, ad_is_tgt, ev, lam, base)
+                if router == "benefit" and seed in r5_seeds:
+                    rows += r5(S, L, Z[router], base_model, tr, fam, target, seed, a, cal, ad, ad_is_tgt, ev, lam, base, n_draws)
     return rows, sev
 
 
-def r5(df, S, L, Z, h, fam, target, a, cal, ad, ad_is_tgt, ev, lam, base):
+def r5(S, L, Z, base_model, tr, fam, target, seed, a, cal, ad, ad_is_tgt, ev, lam, base, n_draws):
     """R5: refit the benefit probe on probe-train + a fit half; tune t on held-out calibration data."""
-    tr = np.flatnonzero(source_mask(df, fam, "probe_train"))
-    base_model = fit_logreg(Z[tr], probe_labels(S[tr], L[tr], "benefit"), float(h["C"]))
     rows = []
-    for k in R5_K:
+    for k in BUDGETS_K:
         if k > len(ad):
             continue
-        for d in range(R5_DRAWS):
-            rng = rng_for("R5", fam, target, a, k, d)
+        for d in range(n_draws):
+            rng = rng_for("R5", fam, target, seed, a, k, d)
             pick = rng.choice(len(ad), k, replace=False)
             fit, calh = pick[: (k + 1) // 2], pick[(k + 1) // 2:]
             fit_rows = ad[fit]
@@ -199,11 +200,12 @@ def main() -> None:
     ap.add_argument("--seeds", type=int, nargs="+", default=list(SEEDS))
     ap.add_argument("--targets", nargs="+", help="subset of targets (smoke tests)")
     ap.add_argument("--draws", type=int, default=N_DRAWS)
+    ap.add_argument("--r5-seeds", type=int, nargs="*", default=list(R5_SEEDS), help="seeds that also run R5")
     args = ap.parse_args()
     jobs = [("A", t) for t in FAMILIES["A"]["targets"]] + [("B", t) for t in FAMILIES["B"]["targets"]]
     jobs = [j for j in jobs if not args.targets or j[1] in args.targets]
     res = Parallel(n_jobs=args.jobs, verbose=10)(
-        delayed(run_target)(args.analysis, args.features_root, args.pair, *j, args.seeds, args.draws) for j in jobs)
+        delayed(run_target)(args.analysis, args.features_root, args.pair, *j, args.seeds, args.draws, tuple(args.r5_seeds)) for j in jobs)
     args.out.mkdir(parents=True, exist_ok=True)
     pd.DataFrame([r for x in res for r in x[0]]).to_csv(args.out / "recal.csv", index=False)
     pd.DataFrame([r for x in res for r in x[1]]).to_csv(args.out / "severity.csv", index=False)
