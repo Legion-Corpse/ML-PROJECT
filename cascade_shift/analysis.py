@@ -94,3 +94,34 @@ def mixture(src, tgt, alpha, n, seed):
     idx = np.concatenate([src[: n - n_t], tgt[:n_t]])
     # a fixed random order breaks exact score ties (methodology C.6)
     return idx[np.random.default_rng(10_000 + seed).permutation(len(idx))], n - n_t
+
+
+def router_points(df: pd.DataFrame, fam: str, router: str, v: np.ndarray, lam: float, s_col: str = "s",
+                  l_col: str = "l") -> list[dict]:
+    """Shift metrics of one escalation score on the drawn mixtures (every target, seed and severity):
+    threshold tuned on the source calibration split, evaluated at the headline price."""
+    from cascade_shift.cascade.metrics import auroc, decompose, nrq
+    from cascade_shift.cascade.simulate import best_threshold, u_star, utility, utility_refs
+    from cascade_shift.probes.linear import outcome_class
+
+    S, L = df[s_col].to_numpy(), df[l_col].to_numpy()
+    cal = source_mask(df, fam, "calib")
+    t_s = best_threshold(S[cal], L[cal], v[cal], lam)
+    n = FAMILIES[fam]["mix_n"]
+    rows = []
+    for tgt in FAMILIES[fam]["targets"]:
+        for seed in SEEDS:
+            src, tg = mixture_orders(df, fam, tgt, "drawn", seed)
+            i0, _ = mixture(src, tg, 0.0, n, seed)
+            for a in ALPHAS:
+                idx, _ = mixture(src, tg, a, n, seed)
+                s, l, vv = S[idx], L[idx], v[idx]
+                o = outcome_class(s, l)
+                d = decompose((S[i0], L[i0], v[i0]), (s, l, vv), t_s, lam)
+                u = utility(s, l, vv, t_s, lam)
+                rows.append(dict(family=fam, target=tgt, router=router, seed=seed, alpha=a,
+                                 auroc_err=auroc(1 - s, vv), auroc_helps=auroc((o == 2).astype(int), vv),
+                                 nrq=nrq(s, l, vv), u=u, r=float(np.mean(vv > t_s)), ttr=u_star(s, l, vv, lam) - u,
+                                 sre_margin=u - utility_refs(s, l, lam)[0], loss=d.total, d_cap=d.cap_marginal,
+                                 d_head=d.cap_complementarity, d_eff=d.ranking, d_trans=d.transport))
+    return rows

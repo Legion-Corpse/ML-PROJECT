@@ -21,12 +21,11 @@ from sklearn.exceptions import ConvergenceWarning
 from sklearn.metrics import log_loss
 from sklearn.neural_network import MLPClassifier
 
-from cascade_shift.analysis import ALPHAS, FAMILIES, HEADLINE_LAMBDA, SEEDS, load_family, mixture, mixture_orders, source_mask
-from cascade_shift.cascade.metrics import auroc, decompose, nrq
-from cascade_shift.cascade.simulate import best_threshold, u_star, utility, utility_refs
+from cascade_shift.analysis import HEADLINE_LAMBDA, load_family, router_points, source_mask
+from cascade_shift.cascade.metrics import auroc
 from cascade_shift.config import PAIRS
 from cascade_shift.io import load_all_features
-from cascade_shift.probes.linear import HELPS, HURTS, POOLINGS, outcome_class, probe_labels, standardise
+from cascade_shift.probes.linear import HELPS, HURTS, POOLINGS, probe_labels, standardise
 
 ALPHA_GRID = (1e-4, 1e-3, 1e-2, 1e-1)
 
@@ -51,7 +50,6 @@ def main() -> None:
         S, L = df["s"].to_numpy(), df["l"].to_numpy()
         feats, _ = load_all_features(args.features_root, args.pair, df["qid"])
         tr, va = source_mask(df, fam, "probe_train"), source_mask(df, fam, "probe_val")
-        cal = source_mask(df, fam, "calib")
         scores = {}
         for target in ("correctness", "benefit"):
             h = head.loc[target]
@@ -81,23 +79,7 @@ def main() -> None:
             print(sel_rows[-1], flush=True)
         del feats
         for router, v in scores.items():
-            t_s = best_threshold(S[cal], L[cal], v[cal], lam)
-            for tgt in FAMILIES[fam]["targets"]:
-                for seed in SEEDS:
-                    src, tg = mixture_orders(df, fam, tgt, "drawn", seed)
-                    i0, _ = mixture(src, tg, 0.0, FAMILIES[fam]["mix_n"], seed)
-                    for a in ALPHAS:
-                        idx, _ = mixture(src, tg, a, FAMILIES[fam]["mix_n"], seed)
-                        s, l, vv = S[idx], L[idx], v[idx]
-                        o = outcome_class(s, l)
-                        d = decompose((S[i0], L[i0], v[i0]), (s, l, vv), t_s, lam)
-                        u = utility(s, l, vv, t_s, lam)
-                        points.append(dict(family=fam, target=tgt, router=router, seed=seed, alpha=a,
-                                           auroc_err=auroc(1 - s, vv), auroc_helps=auroc((o == 2).astype(int), vv),
-                                           nrq=nrq(s, l, vv), u=u, ttr=u_star(s, l, vv, lam) - u,
-                                           sre_margin=u - utility_refs(s, l, lam)[0], loss=d.total,
-                                           d_cap=d.cap_marginal, d_head=d.cap_complementarity, d_eff=d.ranking,
-                                           d_trans=d.transport))
+            points += router_points(df, fam, router, v, lam)
     args.out.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(sel_rows).to_csv(args.out / "mlp_selection.csv", index=False)
     pd.DataFrame(points).to_csv(args.out / "mlp_points.csv", index=False)
