@@ -7,7 +7,7 @@ drawn from the source calibration split and the target label pool in proportions
 Arms: R0 frozen; R1 quantile-preserve; R2 importance-weighted re-tune; R3 threshold re-tune
 (adaptation-only and pooled); R4 isotonic benefit recalibration; R5 probe refit (benefit probe,
 every severity and budget, on the seeds given by --r5-seeds).
-Writes `recal.csv` (one row per arm, k and draw) and `severity.csv`.
+Writes `recal.csv` (one row per arm, k and draw) and `severity.csv`; per-target parts in `recal_parts/`.
 """
 
 from __future__ import annotations
@@ -81,7 +81,8 @@ def pooled_weights(n_cal, n_tgt):
     return n_cal / n_tgt if n_tgt else 0.0
 
 
-def run_target(analysis, features_root, pair, fam, target, seeds=SEEDS, n_draws=N_DRAWS, r5_seeds=R5_SEEDS):
+def run_target(analysis, features_root, pair, fam, target, seeds=SEEDS, n_draws=N_DRAWS, r5_seeds=R5_SEEDS,
+               r5_draws=N_DRAWS):
     lam = HEADLINE_LAMBDA
     df, V, head = load_family(analysis, fam)
     S, L = df["s"].to_numpy(), df["l"].to_numpy()
@@ -148,7 +149,7 @@ def run_target(analysis, features_root, pair, fam, target, seeds=SEEDS, n_draws=
                         rule = isotonic_threshold_rule(v[pool_idx], (L - S)[pool_idx], pw, lam)
                         rows.append(dict(meta, arm="R4", u=u_rule(se, le, rule(ve), lam)))
                 if router == "benefit" and seed in r5_seeds:
-                    rows += r5(S, L, Z[router], base_model, tr, fam, target, seed, a, cal, ad, ad_is_tgt, ev, lam, base, n_draws)
+                    rows += r5(S, L, Z[router], base_model, tr, fam, target, seed, a, cal, ad, ad_is_tgt, ev, lam, base, r5_draws)
     return rows, sev
 
 
@@ -201,15 +202,29 @@ def main() -> None:
     ap.add_argument("--targets", nargs="+", help="subset of targets (smoke tests)")
     ap.add_argument("--draws", type=int, default=N_DRAWS)
     ap.add_argument("--r5-seeds", type=int, nargs="*", default=list(R5_SEEDS), help="seeds that also run R5")
+    ap.add_argument("--r5-draws", type=int, default=N_DRAWS, help="label draws per budget for R5")
     args = ap.parse_args()
-    jobs = [("A", t) for t in FAMILIES["A"]["targets"]] + [("B", t) for t in FAMILIES["B"]["targets"]]
-    jobs = [j for j in jobs if not args.targets or j[1] in args.targets]
-    res = Parallel(n_jobs=args.jobs, verbose=10)(
-        delayed(run_target)(args.analysis, args.features_root, args.pair, *j, args.seeds, args.draws, tuple(args.r5_seeds)) for j in jobs)
-    args.out.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame([r for x in res for r in x[0]]).to_csv(args.out / "recal.csv", index=False)
-    pd.DataFrame([r for x in res for r in x[1]]).to_csv(args.out / "severity.csv", index=False)
+    targets = [("A", t) for t in FAMILIES["A"]["targets"]] + [("B", t) for t in FAMILIES["B"]["targets"]]
+    targets = [j for j in targets if not args.targets or j[1] in args.targets]
+    # one job per target and seed, each saved as it finishes, so an interrupted run resumes where it stopped
+    parts = args.out / "recal_parts"
+    parts.mkdir(parents=True, exist_ok=True)
+    jobs = [(f, t, s) for f, t in targets for s in args.seeds if not (parts / f"{t}_seed{s}.csv").exists()]
+    Parallel(n_jobs=args.jobs, verbose=10)(
+        delayed(run_part)(args, f, t, s, parts) for f, t, s in sorted(jobs, key=lambda j: j[2] not in args.r5_seeds))
+    recal = pd.concat([pd.read_csv(parts / f"{t}_seed{s}.csv") for _, t in targets for s in args.seeds])
+    recal.to_csv(args.out / "recal.csv", index=False)
+    sev = [pd.read_csv(parts / f"{t}_severity.csv") for _, t in targets if (parts / f"{t}_severity.csv").exists()]
+    if sev:
+        pd.concat(sev).to_csv(args.out / "severity.csv", index=False)
 
+
+def run_part(args, fam: str, target: str, seed: int, parts: Path) -> None:
+    rows, sev = run_target(args.analysis, args.features_root, args.pair, fam, target, (seed,), args.draws,
+                           tuple(args.r5_seeds), args.r5_draws)
+    if sev:
+        pd.DataFrame(sev).to_csv(parts / f"{target}_severity.csv", index=False)
+    pd.DataFrame(rows).to_csv(parts / f"{target}_seed{seed}.csv", index=False)
 
 if __name__ == "__main__":
     main()
