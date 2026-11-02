@@ -71,12 +71,29 @@ def load_features(root, pair: str, dataset: str) -> tuple[np.ndarray, np.ndarray
 
 
 def load_all_features(root, pair: str, qids: pd.Series) -> tuple[np.ndarray, np.ndarray]:
-    """Features [N, L, 3, d] float16 aligned with `qids` (dataset = qid prefix), and the stored layers."""
-    parts, layers = {}, None
+    """Features [N, L, 3, d] float16 aligned with `qids` (dataset = qid prefix), and the stored layers.
+
+    The output is preallocated and filled one shard at a time, so peak memory is the output plus a shard.
+    """
+    pos = {q: i for i, q in enumerate(qids.tolist())}
+    out, layers, filled = None, None, 0
     for ds in sorted(qids.str.split(":").str[0].unique()):
-        q, f, layers = load_features(root, pair, ds)
-        parts.update(zip(q.tolist(), f))
-    return np.stack([parts[q] for q in qids]), layers
+        files = sorted((Path(root) / "features" / pair / ds).glob("shard_*.npz"))
+        files = [f for f in files if ".tmp" not in f.name]
+        if not files:
+            raise FileNotFoundError(f"no feature shards for {pair}/{ds}")
+        for f in files:
+            with np.load(f) as part:
+                feats, layers = part["feats"], part["layers"]
+                if out is None:
+                    out = np.empty((len(qids),) + feats.shape[1:], dtype=feats.dtype)
+                idx = [pos.get(q, -1) for q in part["qids"].tolist()]
+                keep = np.array([i >= 0 for i in idx])
+                out[np.array(idx)[keep]] = feats[keep]
+                filled += int(keep.sum())
+    if filled != len(qids):
+        raise ValueError(f"features found for {filled} of {len(qids)} questions")
+    return out, layers
 
 
 def merge_generations(questions: pd.DataFrame, small: pd.DataFrame, large: pd.DataFrame) -> pd.DataFrame:

@@ -82,7 +82,7 @@ def pooled_weights(n_cal, n_tgt):
 
 
 def run_target(analysis, features_root, pair, fam, target, seeds=SEEDS, n_draws=N_DRAWS, r5_seeds=R5_SEEDS,
-               r5_draws=N_DRAWS):
+               r5_draws=N_DRAWS, r5_alphas=ALPHAS):
     lam = HEADLINE_LAMBDA
     df, V, head = load_family(analysis, fam)
     S, L = df["s"].to_numpy(), df["l"].to_numpy()
@@ -148,7 +148,7 @@ def run_target(analysis, features_root, pair, fam, target, seeds=SEEDS, n_draws=
                         rows.append(dict(meta, arm="R3-pooled", u=utility(se, le, ve, t3p, lam)))
                         rule = isotonic_threshold_rule(v[pool_idx], (L - S)[pool_idx], pw, lam)
                         rows.append(dict(meta, arm="R4", u=u_rule(se, le, rule(ve), lam)))
-                if router == "benefit" and seed in r5_seeds:
+                if router == "benefit" and seed in r5_seeds and any(abs(a - x) < 1e-9 for x in r5_alphas):
                     rows += r5(S, L, Z[router], base_model, tr, fam, target, seed, a, cal, ad, ad_is_tgt, ev, lam, base, r5_draws)
     return rows, sev
 
@@ -203,6 +203,7 @@ def main() -> None:
     ap.add_argument("--draws", type=int, default=N_DRAWS)
     ap.add_argument("--r5-seeds", type=int, nargs="*", default=list(R5_SEEDS), help="seeds that also run R5")
     ap.add_argument("--r5-draws", type=int, default=N_DRAWS, help="label draws per budget for R5")
+    ap.add_argument("--r5-alphas", type=float, nargs="+", default=list(ALPHAS), help="severities that run R5")
     args = ap.parse_args()
     targets = [("A", t) for t in FAMILIES["A"]["targets"]] + [("B", t) for t in FAMILIES["B"]["targets"]]
     targets = [j for j in targets if not args.targets or j[1] in args.targets]
@@ -221,7 +222,7 @@ def main() -> None:
 
 def run_part(args, fam: str, target: str, seed: int, parts: Path) -> None:
     rows, sev = run_target(args.analysis, args.features_root, args.pair, fam, target, (seed,), args.draws,
-                           tuple(args.r5_seeds), args.r5_draws)
+                           tuple(args.r5_seeds), args.r5_draws, tuple(args.r5_alphas))
     if sev:
         pd.DataFrame(sev).to_csv(parts / f"{target}_severity.csv", index=False)
     pd.DataFrame(rows).to_csv(parts / f"{target}_seed{seed}.csv", index=False)

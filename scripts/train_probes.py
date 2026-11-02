@@ -44,16 +44,16 @@ def main() -> None:
     ap.add_argument("--features-root", type=Path, required=True)
     ap.add_argument("--pair", choices=sorted(PAIRS), default="qwen05")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--families", nargs="+", default=["A", "B"], help="run families in separate processes")
     args = ap.parse_args()
 
     df = pd.read_parquet(args.outcomes)
-    feats, layers = load_all_features(args.features_root, args.pair, df["qid"])
-    print(f"features {feats.shape} {feats.dtype}, layers {list(layers)}", flush=True)
     rows = []
-    for fam in ("A", "B"):
+    for fam in args.families:
         fm = family_mask(df, fam)
         sub = df[fm].reset_index(drop=True)
-        X = feats[fm]
+        X, layers = load_all_features(args.features_root, args.pair, sub["qid"])  # this family's rows only
+        print(f"family {fam}: features {X.shape} {X.dtype}, layers {list(layers)}", flush=True)
         tr = source_mask(sub, fam, "probe_train")
         va = source_mask(sub, fam, "probe_val")
         s, l = sub["s"].to_numpy(), sub["l"].to_numpy()
@@ -73,7 +73,8 @@ def main() -> None:
     sel["headline"] = False
     for (fam, tgt), g in sel.groupby(["family", "target"]):
         sel.loc[g["val_auroc_own"].idxmax(), "headline"] = True
-    sel.to_csv(args.out / "probe_selection.csv", index=False)
+    name = "probe_selection.csv" if args.families == ["A", "B"] else f"probe_selection_{''.join(args.families)}.csv"
+    sel.to_csv(args.out / name, index=False)
     print(sel[sel.headline].to_string(index=False))
 
 

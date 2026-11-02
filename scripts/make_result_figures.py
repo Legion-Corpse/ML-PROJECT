@@ -201,7 +201,7 @@ def fig_recovery(results: Path, out: Path):
     r = r[r.router == "benefit"]
     targets = [t for t in TARGETS if t != "sciq"]  # SciQ: no material transport loss to recover
     fig, axes = plt.subplots(2, 5, figsize=(10.5, 4.8), constrained_layout=True, sharex=True, sharey=True)
-    for row, alpha in enumerate((0.5, 1.0)):
+    for row, alpha in enumerate((0.6, 1.0)):
         for ax, tgt in zip(axes[row], targets):
             recovery_panel(ax, r[(r.alpha == alpha) & (r.target == tgt)])
             ax.set_title(f"{TARGET_LABEL[tgt]}, α = {alpha:g}")
@@ -211,7 +211,7 @@ def fig_recovery(results: Path, out: Path):
         ax.set_ylabel("recovery fraction ρ")
     h, lbl = axes[1, 0].get_legend_handles_labels()
     fig.legend(h, lbl, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.12))
-    fig.suptitle("Recovery of the transport loss by recalibration arm, benefit probe (mean of 20 label draws; grey line: 90%)",
+    fig.suptitle("Recovery of the transport loss by recalibration arm, benefit probe (R0–R4: 5 seeds × 20 label draws; R5: seed 0, 5 draws; grey line: 90%)",
                  fontsize=9.5, color=INK)
     save(fig, out, "res_fig8_recovery.png")
 
@@ -233,7 +233,61 @@ def recovery_panel(ax, d):
     ax.axhline(0.9, color=AXIS, lw=1)
     ax.axhline(0, color=AXIS, lw=0.8)
     ax.set_xscale("log")
-    ax.set_ylim(-0.6, 1.1)
+    ax.set_ylim(-0.6, 1.25)
+
+
+STREAM_POLICIES = [("frozen", "Frozen threshold", MUTED, "-"),
+                   ("scheduled-M1000-k100-R3", "Scheduled (every 1,000, k = 100)", SERIES[1], "-"),
+                   ("triggered-k100-R3", "Drift-triggered (k = 100)", SERIES[0], "-"),
+                   ("triggered-k25-R3", "Drift-triggered (k = 25)", SERIES[0], "--")]
+
+
+def fig_stream_regret(results: Path, out: Path):
+    c = pd.read_csv(results / "stream_curves.csv")
+    panels = [("A", "nq_open", "abrupt-1"), ("A", "nq_open", "gradual"), ("A", "nq_open", "recurring"),
+              ("B", "T1", "abrupt-1"), ("B", "T1", "gradual"), ("B", "T1", "recurring")]
+    fig, axes = plt.subplots(2, 3, figsize=(9.2, 5.2), constrained_layout=True)
+    for ax, (fam, tgt, sch) in zip(axes.flat, panels):
+        d = c[(c.family == fam) & (c.target == tgt) & (c.schedule == sch)]
+        for pol, name, col, ls in STREAM_POLICIES:
+            e = d[d.policy == pol]
+            ax.plot(e.step, e.regret, color=col, ls=ls, label=name)
+        ax.set_title(f"{TARGET_LABEL[tgt]}, {sch.replace('-1', ' (α → 1)')}")
+        ax.axhline(0, color=AXIS, lw=0.8)
+    for ax in axes[1]:
+        ax.set_xlabel("stream step")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("cumulative regret (utility)")
+    h, lbl = axes[0, 0].get_legend_handles_labels()
+    fig.legend(h, lbl, loc="lower center", ncol=4, bbox_to_anchor=(0.5, -0.06))
+    fig.suptitle("Cumulative regret against the oracle threshold on streams (mean of 20 orders, R3 recalibration)",
+                 fontsize=9.5, color=INK)
+    save(fig, out, "res_fig9_stream_regret.png")
+
+
+def fig_stream_pareto(results: Path, out: Path):
+    r = pd.read_csv(results / "stream_runs.csv")
+    r = r[(r.target != "sciq") & (r.method != "R4")]
+    g = r.groupby(["family", "schedule", "kind", "policy"])[["regret", "labels"]].mean().reset_index()
+    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.4), constrained_layout=True)
+    marker = {"abrupt-0.5": "o", "abrupt-1": "s", "gradual": "^", "recurring": "D"}
+    color = {"frozen": MUTED, "scheduled": SERIES[1], "triggered": SERIES[0]}
+    for ax, fam in zip(axes, ("A", "B")):
+        d = g[g.family == fam]
+        for _, row in d.iterrows():
+            ax.scatter(row.labels, row.regret, s=30, marker=marker[row.schedule], color=color[row.kind],
+                       edgecolor="white", linewidth=0.6, zorder=3)
+        ax.set_xscale("symlog", linthresh=10)
+        ax.set_xlabel("labels requested per stream")
+        ax.set_title({"A": "Domain shift (NQ-Open, HotpotQA)", "B": "Popularity shift (PopQA T1–T3)"}[fam])
+    axes[0].set_ylabel("cumulative regret (utility)")
+    from matplotlib.lines import Line2D
+    hs = [Line2D([], [], ls="", marker="o", color=c, label=k) for k, c in color.items()]
+    hs += [Line2D([], [], ls="", marker=m, color=INK2, label=s) for s, m in marker.items()]
+    fig.legend(handles=hs, loc="lower center", ncol=7, bbox_to_anchor=(0.5, -0.1))
+    fig.suptitle("Regret against labels used, by policy and stream (mean over targets and 20 orders; R3 recalibration)",
+                 fontsize=9.5, color=INK)
+    save(fig, out, "res_fig10_stream_pareto.png")
 
 
 def main() -> None:
@@ -253,6 +307,9 @@ def main() -> None:
                      "Normalised routing quality vs severity (mean of 5 seeds; band: seed range)", "res_fig5_nrq.png")
         fig_decomposition(args.results, args.out)
         fig_sre(args.results, args.out)
+    if (args.results / "stream_curves.csv").exists():
+        fig_stream_regret(args.results, args.out)
+        fig_stream_pareto(args.results, args.out)
     if (args.results / "recal.csv").exists():
         fig_recovery(args.results, args.out)
 

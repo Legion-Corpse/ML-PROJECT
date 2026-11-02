@@ -55,12 +55,17 @@ scripts/
   static_analysis.py     RQ1/RQ2 sweeps: routing curves, NRQ, FDA, TTR, decomposition, SRE
   config_sweep.py        probe design factors under shift (H3, H4)
   recalibration.py       RQ3 recalibration arms R0-R5 and measured severity
+  streams.py             prequential streams: scheduled vs drift-triggered recalibration (H6)
+  mlp_probe.py           one-hidden-layer MLP probes compared with the linear probes
+  sample_answers.py      sampled answers of the small model (GPU; semantic-entropy baseline)
+  semantic_entropy_baseline.py  semantic entropy as an escalation score
   make_result_figures.py figures for the results document
   build_docx.py          Markdown -> submission .docx
 notebooks/
   kaggle_pilot.ipynb     the pilot run on Kaggle (2xT4)
   kaggle_pilot_fallback.ipynb  the same pilot with the Qwen2.5-0.5B fallback
   kaggle_full_run.ipynb  full generation (run twice: small, then large)
+  kaggle_extension.ipynb sampled answers and the Llama replication runs
 tests/                   pytest suite (no GPU or downloads needed)
 results/                 analysis outputs behind the results document
 docs/
