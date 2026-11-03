@@ -23,13 +23,15 @@ def main() -> None:
     ap.add_argument("--small-root", type=Path, required=True)
     ap.add_argument("--large-root", type=Path, required=True)
     ap.add_argument("--pair", choices=sorted(PAIRS), default="qwen05")
+    ap.add_argument("--large-pair", choices=sorted(PAIRS), default=None,
+                    help="take the large model's answers from another pair (mixed-family cascades)")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
 
     import pandas as pd
 
     q = pd.read_parquet(args.questions)
-    m = merge_generations(q, load_role(args.small_root, args.pair, "small"), load_role(args.large_root, args.pair, "large"))
+    m = merge_generations(q, load_role(args.small_root, args.pair, "small"), load_role(args.large_root, args.large_pair or args.pair, "large"))
     if len(m) != len(q):
         raise SystemExit(f"{len(q) - len(m)} questions lack a small or large answer")
     out = pd.DataFrame({

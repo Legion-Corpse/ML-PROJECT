@@ -30,6 +30,7 @@ from cascade_shift.streams import (
     DetectorConfig,
     build_stream,
     false_alarm_rate,
+    outcome_false_alarm_rate,
     per_query_utility,
     run_policy,
     schedule,
@@ -57,6 +58,13 @@ for M in (500, 1000):
 for k in (25, 100):
     for m in ("R3", "R4"):
         POLICIES.append({"name": f"triggered-k{k}-{m}", "kind": "triggered", "k": k, "method": m})
+# outcome-aware monitoring: a label for every `every`-th query feeds the outcome monitor (h calibrated per family)
+OUTCOME_KAPPA = 0.05
+OUTCOME_H_GRID = tuple(np.arange(1.0, 20.01, 0.5))
+OUTCOME_POLICIES = [{"name": f"outcome-e{e}-k{k}-R3", "kind": "outcome", "every": e, "k": k, "method": "R3"}
+                    for e in (20, 50) for k in (25, 100)]
+OUTCOME_POLICIES += [{"name": f"hybrid-e{e}-k100-R3", "kind": "hybrid", "every": e, "k": 100, "method": "R3"}
+                     for e in (20, 50)]
 
 
 def rng_for(*keys) -> np.random.Generator:
@@ -105,7 +113,22 @@ def validate(fam, df, V, cfg, cal_scores) -> dict:
                 orders_with_alarm=int(np.sum(np.array(per_order) > 0)))
 
 
-def run_target(analysis: Path, fam: str, target: str, cfg: DetectorConfig) -> tuple[list, list]:
+def calibrate_outcome(fam: str, s, l, v, t_s: float) -> tuple[dict, list[dict]]:
+    """Smallest CUSUM threshold h per sampling rate whose false-alarm rate is within the budget."""
+    hs, rows = {}, []
+    for every in sorted({p["every"] for p in OUTCOME_POLICIES}):
+        for h in OUTCOME_H_GRID:
+            a, e = outcome_false_alarm_rate(s, l, v, t_s, HEADLINE_LAMBDA, every, OUTCOME_KAPPA, h, 100,
+                                            rng_for("outcome", fam, every, h))
+            if 1e4 * a / e <= BUDGET:
+                hs[every] = float(h)
+                rows.append(dict(family=fam, detector=f"outcome monitor (1 label per {every})",
+                                 param=f"kappa={OUTCOME_KAPPA}, h={h:g}", alarms=a, exposure=e, per_10k=1e4 * a / e))
+                break
+    return hs, rows
+
+
+def run_target(analysis: Path, fam: str, target: str, cfg: DetectorConfig, policies: list[dict]) -> tuple[list, list]:
     lam = HEADLINE_LAMBDA
     df, V, _ = load_family(analysis, fam)
     S, L, v = df["s"].to_numpy(), df["l"].to_numpy(), V["benefit"]
@@ -126,20 +149,21 @@ def run_target(analysis: Path, fam: str, target: str, cfg: DetectorConfig) -> tu
         if sname == "length":
             continue
         alpha = schedule(spec["kind"], length, spec["onset"], spec.get("end"), spec.get("alpha1", 1.0), spec.get("period"))
-        cum = {p["name"]: np.zeros(length // 100) for p in POLICIES}
+        cum = {p["name"]: np.zeros(length // 100) for p in policies}
         for o in range(N_ORDERS):
             rows, is_t = build_stream(src_pool, tgt_pool, alpha, rng_for("stream", fam, target, sname, o))
             s, l, vv = S[rows], L[rows], v[rows]
             grid_a = np.round(alpha * 10) / 10
             ref_t = np.array([t_ref[round(float(a), 1)] for a in grid_a])
             u_ref = per_query_utility(s, l, vv > ref_t, lam)
-            for p in POLICIES:
+            for p in policies:
                 res = run_policy(s, l, vv, is_t, lam, t_s, p, cal_t, cfg, v[cal])
                 reg = np.cumsum(u_ref - res["u"])
                 onset = spec["onset"]
                 first_after = [a for a in res["alarms"] if a >= onset]
                 runs.append(dict(family=fam, target=target, schedule=sname, order=o, policy=p["name"],
                                  kind=p["kind"], k=p.get("k", 0), method=p.get("method", ""), M=p.get("M", 0),
+                                 every=p.get("every", 0),
                                  regret=reg[-1], regret_after_onset=reg[-1] - (reg[onset - 1] if onset else 0.0),
                                  utility=res["u"].mean(), labels=int(res["labels"].sum()),
                                  target_labels=int(res["target_labels"].sum()), updates=len(res["updates"]),
@@ -157,22 +181,32 @@ def main() -> None:
     ap.add_argument("--analysis", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--outcome-only", action="store_true",
+                    help="run only the frozen, outcome-monitor and hybrid policies; files get an _outcome suffix")
     args = ap.parse_args()
-    det_rows, cfgs = [], {}
+    det_rows, cfgs, pols = [], {}, {}
     for fam in ("A", "B"):
         df, V, _ = load_family(args.analysis, fam)
-        cal_scores = V["benefit"][source_mask(df, fam, "calib")]
+        cal = source_mask(df, fam, "calib")
+        cal_scores = V["benefit"][cal]
         cfg, rows = calibrate(fam, cal_scores)
         rows.append(validate(fam, df, V, cfg, cal_scores))
+        s, l, v = df["s"].to_numpy()[cal], df["l"].to_numpy()[cal], cal_scores
+        hs, orows = calibrate_outcome(fam, s, l, v, best_threshold(s, l, v, HEADLINE_LAMBDA))
+        rows += orows
         det_rows += rows
         cfgs[fam] = cfg
+        outcome = [dict(p, kappa=OUTCOME_KAPPA, h=hs[p["every"]]) for p in OUTCOME_POLICIES]
+        pols[fam] = (POLICIES[:1] + outcome) if args.outcome_only else (POLICIES + outcome)
         print(pd.DataFrame(rows).to_string(index=False), flush=True)
     jobs = [(fam, t) for fam in ("A", "B") for t in FAMILIES[fam]["targets"]]
-    res = Parallel(n_jobs=args.jobs, verbose=10)(delayed(run_target)(args.analysis, f, t, cfgs[f]) for f, t in jobs)
+    res = Parallel(n_jobs=args.jobs, verbose=10)(
+        delayed(run_target)(args.analysis, f, t, cfgs[f], pols[f]) for f, t in jobs)
     args.out.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(det_rows).to_csv(args.out / "stream_detectors.csv", index=False)
-    pd.DataFrame([r for x in res for r in x[0]]).to_csv(args.out / "stream_runs.csv", index=False)
-    pd.DataFrame([r for x in res for r in x[1]]).to_csv(args.out / "stream_curves.csv", index=False)
+    sfx = "_outcome" if args.outcome_only else ""
+    pd.DataFrame(det_rows).to_csv(args.out / f"stream_detectors{sfx}.csv", index=False)
+    pd.DataFrame([r for x in res for r in x[0]]).to_csv(args.out / f"stream_runs{sfx}.csv", index=False)
+    pd.DataFrame([r for x in res for r in x[1]]).to_csv(args.out / f"stream_curves{sfx}.csv", index=False)
 
 
 if __name__ == "__main__":

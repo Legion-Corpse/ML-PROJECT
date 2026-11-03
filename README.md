@@ -59,6 +59,10 @@ scripts/
   mlp_probe.py           one-hidden-layer MLP probes compared with the linear probes
   sample_answers.py      sampled answers of the small model (GPU; semantic-entropy baseline)
   semantic_entropy_baseline.py  semantic entropy as an escalation score
+  conformal_arm.py       recalibration arm R6: conformal risk control of the missed-fix rate
+  make_judge_items.py    answers to be graded by the LLM judge (data/judge_items.csv.gz)
+  judge_answers.py       LLM-judge verdicts (GPU)
+  judge_eval.py          judge vs audit labels; judge-graded outcome table
   make_result_figures.py figures for the results document
   build_docx.py          Markdown -> submission .docx
 notebooks/
@@ -67,7 +71,8 @@ notebooks/
   kaggle_full_run.ipynb  full generation (run twice: small, then large)
   kaggle_extension.ipynb sampled answers and the Llama replication runs
 tests/                   pytest suite (no GPU or downloads needed)
-results/                 analysis outputs behind the results document
+results/                 analysis outputs behind the results document (llama/, mixed/: other pairs)
+data/                    judge_items.csv.gz: answers for the LLM judge
 docs/
   literature_review.pdf            Literature survey (15 papers) and research gap
   literature_review_addendum.md    Corrections, missing related work, revised D.2 text

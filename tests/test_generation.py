@@ -111,3 +111,15 @@ def test_samples_shape_order_and_seed(tiny):
     a = generate_samples(model, tok, prompts, n_samples=4, temperature=1.0, batch_size=2, max_new_tokens=6)
     b = generate_samples(model, tok, prompts, n_samples=4, temperature=1.0, batch_size=2, max_new_tokens=6)
     assert [len(x) for x in a] == [4, 4, 4] and a == b
+
+
+def test_judge_probabilities_are_batch_invariant(tiny):
+    from cascade_shift.generation.judge import answer_token_ids, judge_prompt, judge_yes_probability
+
+    model, tok = tiny
+    prompts = [judge_prompt(tok, "what is mars ?", ["mars"], p) for p in ("mars", "who", "a b c", "")]
+    one = judge_yes_probability(model, tok, prompts, batch_size=1)
+    many = judge_yes_probability(model, tok, prompts, batch_size=3)
+    assert all(0.0 <= p <= 1.0 for p in one)
+    assert np.allclose(one, many, atol=1e-5)
+    assert answer_token_ids(tok, ["YES"])  # the word maps to at least one token id

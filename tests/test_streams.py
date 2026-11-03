@@ -65,3 +65,26 @@ def test_triggered_policy_relabels_after_alarm():
     assert res["alarms"] and 1000 <= res["alarms"][0] < 1100
     a = res["alarms"][0]
     assert res["labels"][a + 1:a + 26].all() and res["updates"][0] == a + 26
+
+
+def test_outcome_monitor_alarms_when_escalations_stop_paying():
+    from cascade_shift.streams import OutcomeMonitor
+
+    mon = OutcomeMonitor(kappa=0.05, h=3.0, lam=0.2)
+    # escalated queries that the large model fixes: no alarm
+    assert not any(mon.step(0, 1, True) for _ in range(200))
+    mon.reset()
+    # escalated queries where both models fail: each loses lambda, alarm after about h / (lambda - kappa) steps
+    hits = [i for i in range(100) if mon.step(0, 0, True)]
+    assert hits and 15 <= hits[0] <= 25
+
+
+def test_outcome_policy_labels_the_monitoring_sample():
+    n = 2000
+    rng = np.random.default_rng(6)
+    s, l, v = np.zeros(n, int), np.zeros(n, int), rng.random(n)  # nothing is ever fixed
+    res = run_policy(s, l, v, np.zeros(n, bool), 0.2, 0.0,
+                     {"kind": "outcome", "every": 20, "kappa": 0.05, "h": 3.0, "k": 25, "method": "R3"}, None)
+    assert res["alarms"] and res["labels"][19] and res["updates"][0] == res["alarms"][0] + 26
+    # after re-tuning on queries where escalation never helps, the cascade stops escalating
+    assert res["u"][res["updates"][0]:].min() == 0.0

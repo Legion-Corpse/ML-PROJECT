@@ -133,6 +133,54 @@ def false_alarm_rate(scores: np.ndarray, cfg: DetectorConfig, k: int, rng: np.ra
     return alarms, exposure
 
 
+@dataclass
+class OutcomeMonitor:
+    """Two one-sided CUSUMs on the net gain of escalation, g = l - s - lambda, of sampled labelled queries.
+
+    Under a well-placed threshold, escalated queries gain on average (E[g] > 0) and the others would lose
+    (E[g] < 0). `up` accumulates escalations that do not pay, `down` non-escalated queries that would pay;
+    either crossing h is an alarm. No reference distribution is needed: the break-even point is lambda.
+    """
+
+    kappa: float
+    h: float
+    lam: float
+    up: float = 0.0
+    down: float = 0.0
+
+    def step(self, s: float, l: float, escalated: bool) -> bool:
+        g = (l - s) - self.lam
+        if escalated:
+            self.up = max(0.0, self.up - g - self.kappa)
+        else:
+            self.down = max(0.0, self.down + g - self.kappa)
+        return self.up > self.h or self.down > self.h
+
+    def reset(self) -> None:
+        self.up = self.down = 0.0
+
+
+def outcome_false_alarm_rate(s, l, v, t: float, lam: float, every: int, kappa: float, h: float, k: int,
+                             rng: np.random.Generator, n_streams: int = 20, length: int = 50_000) -> tuple[int, int]:
+    """(alarms, exposure) of the outcome monitor on source-only streams resampled from labelled calibration
+    data under the fixed source threshold t; after an alarm the monitor restarts k queries later."""
+    alarms = exposure = 0
+    for _ in range(n_streams):
+        idx = rng.integers(0, len(s), length)
+        mon = OutcomeMonitor(kappa, h, lam)
+        i = every - 1
+        while i < length:
+            j = idx[i]
+            if mon.step(s[j], l[j], v[j] > t):
+                alarms += 1
+                mon.reset()
+                i += k + every
+                continue
+            i += every
+        exposure += length
+    return alarms, exposure
+
+
 # ---------------------------------------------------------------- recalibration rules
 
 
@@ -163,8 +211,8 @@ def run_policy(s, l, v, is_t, lam: float, t_source: float, policy: dict, cal: tu
                detector_cfg: DetectorConfig | None = None, cal_scores: np.ndarray | None = None) -> dict:
     """Simulate one policy on one stream, prequentially.
 
-    policy: {'kind': 'frozen' | 'scheduled' | 'triggered', 'M': period, 'k': labels per update,
-    'method': 'R3' | 'R4'}. Scheduled: labels are requested for the k queries served after every M-th
+    policy: {'kind': 'frozen' | 'scheduled' | 'triggered' | 'outcome' | 'hybrid', 'M': period,
+    'k': labels per update, 'method': 'R3' | 'R4', and for outcome / hybrid 'every', 'kappa', 'h'}. Scheduled: labels are requested for the k queries served after every M-th
     query. Triggered: an alarm requests labels for the next k queries. Either way the new rule takes
     effect from the query after the k-th labelled one, so no label is used before its query is scored.
     Returns per-query utility, label masks, alarm and update steps.
@@ -200,6 +248,33 @@ def run_policy(s, l, v, is_t, lam: float, t_source: float, policy: dict, cal: tu
                     break
                 det.set_reference(v[last:last + WINDOW])  # silent until the new reference window is complete
                 i = last + WINDOW
+                continue
+            i += 1
+    elif kind in ("outcome", "hybrid"):
+        # a monitoring label for every `every`-th query feeds the outcome monitor; "hybrid" also runs the
+        # score detectors, and an alarm from either one requests k labels and recalibrates
+        mon = OutcomeMonitor(policy["kappa"], policy["h"], lam)
+        det = Detector(detector_cfg, cal_scores) if kind == "hybrid" else None
+        det_from, every = 0, policy["every"]
+        i = 0
+        while i < n:
+            alarm = det is not None and i >= det_from and det.step(v[i])
+            if i % every == every - 1:
+                labels[i] = True
+                alarm = mon.step(s[i], l[i], bool(segments[-1][1](v[i:i + 1])[0])) or alarm
+            if alarm:
+                alarms.append(i)
+                last = update(i + 1)
+                if last is None:
+                    break
+                mon.reset()
+                if det is not None:
+                    if last + WINDOW > n:
+                        det = None
+                    else:
+                        det.set_reference(v[last:last + WINDOW])
+                        det_from = last + WINDOW
+                i = last
                 continue
             i += 1
     esc = np.zeros(n, bool)
