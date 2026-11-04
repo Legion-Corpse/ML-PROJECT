@@ -20,12 +20,12 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from cascade_shift.cascade.metrics import auroc
+from cascade_shift.config import POOLINGS  # noqa: F401  (feature axis 2; re-exported for the scripts)
 
 C_GRID: tuple[float, ...] = (1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0)
 # joint-outcome classes, indexed by outcome_class
 OUTCOMES: tuple[tuple[int, int], ...] = ((1, 1), (1, 0), (0, 1), (0, 0))
 HELPS, HURTS = 2, 1
-POOLINGS: tuple[str, ...] = ("prompt_last", "answer_last", "answer_mean")  # feature axis 2
 
 
 def outcome_class(s, l) -> np.ndarray:

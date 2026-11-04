@@ -14,15 +14,27 @@ dependencies = [
     "pyarrow>=12",
     "scikit-learn>=1.2",
     "scipy>=1.10",
+    "joblib>=1.2",
 ]
 
 [project.optional-dependencies]
 # Preinstalled on Kaggle; install locally only if you want to run generation.
-gen = ["torch>=2.1", "transformers>=4.43", "accelerate>=0.30", "datasets>=2.18"]
-dev = ["pytest>=7"]
+gen = ["torch>=2.1", "transformers>=4.43", "accelerate>=0.30", "datasets>=2.18", "huggingface_hub>=0.23",
+       "packaging>=23"]
+# Figures, the .docx documents and the slides (scripts/make_result_figures.py, build_docx.py, build_slides.py).
+report = ["matplotlib>=3.7", "python-docx>=1.1", "python-pptx>=0.6.23", "pypandoc_binary>=1.13"]
+dev = ["pytest>=7", "ruff>=0.5"]
 
 [tool.setuptools.packages.find]
 include = ["cascade_shift*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["notebooks", "*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E9", "F"]

@@ -6,27 +6,43 @@ Family B: PopQA source band, popularity bands T1 > T2 > T3 as targets.
 
 from __future__ import annotations
 
+import zlib
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from cascade_shift.config import (
+    ALPHA_GRID,
+    BUDGETS,
     EXPLORATORY_TARGETS,
     FAMILY_A_CONFIRMATORY_TARGETS,
     FAMILY_A_SOURCE,
     FAMILY_B_DATASET,
+    HEADLINE_LAMBDA,
+    LAMBDA_GRID,
+    MIXTURE_SIZE,
+    POPQA_BANDS,
+    SEEDS,
+    SPLIT_SIZES,
 )
 
+# Every grid below is the pre-registered one from config.py, re-exported for the analysis scripts.
+# adapt_n is the RQ3 adaptation sample; at alpha = 1 it is the whole target label pool.
 FAMILIES: dict[str, dict] = {
-    "A": {"targets": FAMILY_A_CONFIRMATORY_TARGETS + EXPLORATORY_TARGETS, "mix_n": 3000, "adapt_n": 1000},
-    "B": {"targets": ("T1", "T2", "T3"), "mix_n": 1200, "adapt_n": 500},
+    "A": {"targets": FAMILY_A_CONFIRMATORY_TARGETS + EXPLORATORY_TARGETS, "mix_n": MIXTURE_SIZE["A"],
+          "adapt_n": SPLIT_SIZES.target_label_pool},
+    "B": {"targets": POPQA_BANDS[1:], "mix_n": MIXTURE_SIZE["B"], "adapt_n": SPLIT_SIZES.popqa_band_label_pool},
 }
-ALPHAS: tuple[float, ...] = tuple(round(0.1 * i, 1) for i in range(11))
-LAMBDAS: tuple[float, ...] = (0.05, 0.1, 0.2, 0.3, 0.5)
-HEADLINE_LAMBDA = 0.2
-BUDGETS: tuple[float, ...] = (0.2, 0.4)
-SEEDS: tuple[int, ...] = (0, 1, 2, 3, 4)
+ALPHAS: tuple[float, ...] = tuple(float(a) for a in ALPHA_GRID)
+LAMBDAS: tuple[float, ...] = LAMBDA_GRID
+__all__ = ["ALPHAS", "BUDGETS", "FAMILIES", "HEADLINE_LAMBDA", "LAMBDAS", "SEEDS", "family_mask", "is_exploratory",
+           "load_family", "mixture", "mixture_orders", "rng_for", "router_points", "source_mask", "target_mask"]
+
+
+def rng_for(*keys) -> np.random.Generator:
+    """Generator seeded by a string key, so paired analyses (R0-R6, streams) draw the same samples."""
+    return np.random.default_rng(zlib.crc32("/".join(map(str, keys)).encode()))
 
 
 def family_mask(df: pd.DataFrame, family: str) -> np.ndarray:

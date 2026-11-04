@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import copy
 import warnings
-import zlib
 from pathlib import Path
 
 import numpy as np
@@ -38,23 +37,20 @@ from cascade_shift.analysis import (
     load_family,
     mixture,
     mixture_orders,
+    rng_for,
     source_mask,
     target_mask,
 )
 from cascade_shift.cascade.metrics import auroc
 from cascade_shift.cascade.simulate import best_threshold, budget_threshold, u_star, utility, utility_refs
-from cascade_shift.config import PAIRS
+from cascade_shift.config import LABEL_BUDGETS, LABEL_DRAWS, PAIRS
 from cascade_shift.io import load_all_features
 from cascade_shift.probes.linear import POOLINGS, escalation_score, fit_logreg, probe_labels, standardise
 
-BUDGETS_K = (10, 25, 50, 100, 250, 500, 1000)
-N_DRAWS = 20
+BUDGETS_K = LABEL_BUDGETS
+N_DRAWS = LABEL_DRAWS
 ROUTERS = ("benefit", "correctness")
 R5_SEEDS = (0,)  # probe refits are the expensive arm: one mixture seed, every severity and budget
-
-
-def rng_for(*keys) -> np.random.Generator:
-    return np.random.default_rng(zlib.crc32("/".join(map(str, keys)).encode()))
 
 
 def domain_proba(Xa, Xb, seed: int) -> np.ndarray:

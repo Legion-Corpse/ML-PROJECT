@@ -11,7 +11,6 @@ traffic, using only the k labelled queries. Writes `crc.csv`.
 from __future__ import annotations
 
 import argparse
-import zlib
 from pathlib import Path
 
 import numpy as np
@@ -25,18 +24,16 @@ from cascade_shift.analysis import (
     load_family,
     mixture,
     mixture_orders,
+    rng_for,
     source_mask,
     target_mask,
 )
 from cascade_shift.cascade.conformal import crc_threshold, missed_fix_rate
 from cascade_shift.cascade.simulate import best_threshold, u_star, utility
+from cascade_shift.config import LABEL_BUDGETS, LABEL_DRAWS
 
-BUDGETS_K = (10, 25, 50, 100, 250, 500, 1000)
-N_DRAWS = 20
-
-
-def rng_for(*keys) -> np.random.Generator:  # identical to recalibration.py, so the draws are paired
-    return np.random.default_rng(zlib.crc32("/".join(map(str, keys)).encode()))
+BUDGETS_K = LABEL_BUDGETS
+N_DRAWS = LABEL_DRAWS
 
 
 def main() -> None:

@@ -17,14 +17,23 @@ Writes `stream_detectors.csv`, `stream_runs.csv` and `stream_curves.csv`.
 from __future__ import annotations
 
 import argparse
-import zlib
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 
-from cascade_shift.analysis import ALPHAS, FAMILIES, HEADLINE_LAMBDA, load_family, mixture, mixture_orders, source_mask, target_mask
+from cascade_shift.analysis import (
+    ALPHAS,
+    FAMILIES,
+    HEADLINE_LAMBDA,
+    load_family,
+    mixture,
+    mixture_orders,
+    rng_for,
+    source_mask,
+    target_mask,
+)
 from cascade_shift.cascade.simulate import best_threshold
 from cascade_shift.streams import (
     DetectorConfig,
@@ -65,10 +74,6 @@ OUTCOME_POLICIES = [{"name": f"outcome-e{e}-k{k}-R3", "kind": "outcome", "every"
                     for e in (20, 50) for k in (25, 100)]
 OUTCOME_POLICIES += [{"name": f"hybrid-e{e}-k100-R3", "kind": "hybrid", "every": e, "k": 100, "method": "R3"}
                      for e in (20, 50)]
-
-
-def rng_for(*keys) -> np.random.Generator:
-    return np.random.default_rng(zlib.crc32("/".join(map(str, keys)).encode()))
 
 
 def calibrate(fam: str, cal_scores: np.ndarray) -> tuple[DetectorConfig, list[dict]]:
