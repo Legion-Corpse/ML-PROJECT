@@ -47,8 +47,10 @@ EXAMPLES = {
 }
 
 
-def r4(x):
-    return None if x is None or not np.isfinite(x) else round(float(x), 4)
+def num(x, nd: int = 6):
+    """Rounded for the page; curves use 4 decimals, displayed metrics 6 so that rounding once more on the page
+    matches the report."""
+    return None if x is None or not np.isfinite(x) else round(float(x), nd)
 
 
 def curves() -> dict:
@@ -60,9 +62,9 @@ def curves() -> dict:
         for a in sorted(d.alpha.unique()):
             e = d[d.alpha == a]
             b = e[e.router == "benefit"].sort_values("r")
-            row = {"oracle": [r4(v) for v in b.oracle], "random": [r4(v) for v in b.random]}
+            row = {"oracle": [num(v, 4) for v in b.oracle], "random": [num(v, 4) for v in b.random]}
             for router in ROUTERS:
-                row[router] = [r4(v) for v in e[e.router == router].sort_values("r").acc]
+                row[router] = [num(v, 4) for v in e[e.router == router].sort_values("r").acc]
             per_alpha.append(row)
         out[t] = per_alpha
     return out
@@ -81,7 +83,7 @@ def points() -> dict:
             rows = []
             for a in sorted(p.alpha.unique()):
                 m, s = mean.loc[(t, router, a)], seed0.loc[(t, router, a)]
-                rows.append({**{k: r4(m[k]) for k in cols}, "r0": r4(s["r"]), "acc0": r4(s["acc"])})
+                rows.append({**{k: num(m[k]) for k in cols}, "r0": num(s["r"]), "acc0": num(s["acc"])})
             out[t][router] = rows
     return out
 
@@ -90,13 +92,13 @@ def routers_at_source() -> dict:
     p = pd.read_csv(RES / "static_points.csv")
     p = p[(p.lam == HEADLINE_LAMBDA) & (p.variant == "drawn") & (p.alpha == 0) & p.router.isin(ROUTERS)]
     g = p.groupby(["family", "router"])[["auroc_err", "auroc_helps", "nrq"]].mean()
-    return {f: {r: {k: r4(g.loc[(f, r), k]) for k in g.columns} for r in ROUTERS} for f in ("A", "B")}
+    return {f: {r: {k: num(g.loc[(f, r), k]) for k in g.columns} for r in ROUTERS} for f in ("A", "B")}
 
 
 def decomposition() -> list:
     d = pd.read_csv(RES / "decomposition_by_lambda.csv")
     keep = ["target", "lam", "loss", "d_cap", "d_head", "d_eff", "d_trans", "r_source"]
-    return [{k: (row[k] if k == "target" else r4(row[k])) for k in keep} for _, row in d.iterrows()]
+    return [{k: (row[k] if k == "target" else num(row[k])) for k in keep} for _, row in d.iterrows()]
 
 
 def recovery() -> dict:
@@ -109,8 +111,8 @@ def recovery() -> dict:
         arms = {}
         for arm in ("R3-adapt", "R3-pooled", "R5"):
             g = d[d.arm == arm].groupby("k").rho.mean()
-            arms[arm] = {int(k): r4(v) for k, v in g.items() if np.isfinite(v)}
-        flat = {arm: r4(d[d.arm == arm].rho.mean()) for arm in ("R1", "R2")}
+            arms[arm] = {int(k): num(v) for k, v in g.items() if np.isfinite(v)}
+        flat = {arm: num(d[d.arm == arm].rho.mean()) for arm in ("R1", "R2")}
         out.setdefault(t, {})[f"{a:.1f}"] = {"arms": arms, **flat}
     return out
 
@@ -129,11 +131,11 @@ def streams() -> dict:
                 c = cu[cu.policy == pol].groupby("step").regret.mean()  # mean over targets of 20-order means
                 rr = ru[ru.policy == pol]
                 entry["steps"] = [int(s) for s in c.index]
-                entry["policies"][key] = {"regret": [round(float(v), 2) for v in c], "total": r4(rr.regret.mean()),
-                                          "labels": r4(rr.labels.mean())}
+                entry["policies"][key] = {"regret": [round(float(v), 2) for v in c], "total": num(rr.regret.mean()),
+                                          "labels": num(rr.labels.mean())}
             delay = ru[ru.policy == "triggered-k100-R3"].delay
-            entry["median_delay"] = r4(delay.median())
-            entry["detected"] = r4(delay.notna().mean())
+            entry["median_delay"] = num(delay.median())
+            entry["detected"] = num(delay.notna().mean())
             out[fam][sch] = entry
     return out
 
@@ -145,7 +147,7 @@ def outcome_shares() -> dict:
     out = {}
     for g in ("triviaqa", "nq_open", "hotpotqa", "popqa_source", "popqa_T1", "popqa_T2", "popqa_T3"):
         d = o[o.group == g]
-        out[g] = {"n": int(len(d)), **{f"{s}{l}": r4(((d.s == s) & (d.l == l)).mean()) for s in (0, 1) for l in (0, 1)}}
+        out[g] = {"n": int(len(d)), **{f"{s}{l}": num(((d.s == s) & (d.l == l)).mean()) for s in (0, 1) for l in (0, 1)}}
     return out
 
 

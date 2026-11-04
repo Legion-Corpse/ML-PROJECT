@@ -6,7 +6,7 @@ Sankalp Arya · Aditya Chetan Thakar · Abhyuday Gupta · Shaurya Jain
 
 **Read first:** the final report, [`docs/final_report.pdf`](docs/final_report.pdf) (IEEE conference format; LaTeX source [`docs/final_report.tex`](docs/final_report.tex), Markdown copy [`docs/final_report.md`](docs/final_report.md)) · full results in [`docs/results_document.md`](docs/results_document.md) · the project explained from the basics in [`docs/project_explained.md`](docs/project_explained.md)
 
-**Interactive demo:** open [`demo/simulator.html`](demo/simulator.html) in any browser. It works offline and shows the cascade on real questions, the routing curve falling as the shift grows, the loss decomposition, threshold recovery against the label budget, and the live-stream policies, all computed from `results/`.
+**Interactive demo:** open [`demo/simulator.html`](demo/simulator.html) in any browser. It works offline and shows the cascade on real questions, the routing curve falling as the shift grows, the loss decomposition, threshold recovery against the label budget, and the live-stream policies, all computed from `results/`. The presenter script, split among the four of us, is [`docs/demo_script.md`](docs/demo_script.md).
 
 ## Overview
 
@@ -142,6 +142,7 @@ data/                    judge_items.csv.gz: every answer of both models
 docs/
   final_report.{tex,bib,pdf,md}      Final report (IEEE conference format; .md is a generated copy)
   project_explained.md                The project explained from the basics: motivation, findings, novelty
+  demo_script.md                      Presenter script for the interactive demo, split among the team
   results_document.{md,docx,pdf}      Results, discussion and inference
   methodology_document.{md,docx,pdf}  Submitted methodology (authoritative spec)
   literature_review.pdf               Literature survey (15 papers) and research gap

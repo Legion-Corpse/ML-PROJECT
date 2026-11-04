@@ -644,6 +644,7 @@ recover 90% of what a router can recover, while the probe's AUROC would never ha
 |---|---|
 | Final paper (IEEE format) | [`docs/final_report.pdf`](final_report.pdf), source [`final_report.tex`](final_report.tex) |
 | Interactive demo (opens offline in a browser) | [`demo/simulator.html`](../demo/simulator.html) |
+| Presenter script for the demo, split among the team | [`docs/demo_script.md`](demo_script.md) |
 | Full results, discussion, all tables | [`docs/results_document.md`](results_document.md) |
 | Methodology as submitted | [`docs/methodology_document.md`](methodology_document.md) |
 | Literature review | [`docs/literature_review.pdf`](literature_review.pdf) |
