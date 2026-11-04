@@ -4,7 +4,7 @@ Frontier deformation, threshold transfer regret, and drift-triggered recalibrati
 
 Sankalp Arya · Aditya Chetan Thakar · Abhyuday Gupta · Shaurya Jain
 
-**Read first:** the final report, [`docs/final_report.pdf`](docs/final_report.pdf) (IEEE conference format; LaTeX source [`docs/final_report.tex`](docs/final_report.tex), Markdown copy [`docs/final_report.md`](docs/final_report.md)) · full results in [`docs/results_document.md`](docs/results_document.md)
+**Read first:** the final report, [`docs/final_report.pdf`](docs/final_report.pdf) (IEEE conference format; LaTeX source [`docs/final_report.tex`](docs/final_report.tex), Markdown copy [`docs/final_report.md`](docs/final_report.md)) · full results in [`docs/results_document.md`](docs/results_document.md) · the project explained from the basics in [`docs/project_explained.md`](docs/project_explained.md)
 
 ## Overview
 
@@ -129,6 +129,7 @@ results/                 analysis outputs behind every table and figure (llama/,
 data/                    judge_items.csv.gz: every answer of both models
 docs/
   final_report.{tex,bib,pdf,md}      Final report (IEEE conference format; .md is a generated copy)
+  project_explained.md                The project explained from the basics: motivation, findings, novelty
   results_document.{md,docx,pdf}      Results, discussion and inference
   methodology_document.{md,docx,pdf}  Submitted methodology (authoritative spec)
   literature_review.pdf               Literature survey (15 papers) and research gap
