@@ -110,7 +110,10 @@ def main() -> None:
     tex = (DOCS / "final_report.tex").read_text()
     aux = (DOCS / "final_report.aux").read_text()
     bbl = (DOCS / "final_report.bbl").read_text()
-    labels = {k: v for k, v in re.findall(r"\\newlabel\{([^}]+)\}\{\{([^}]*)\}", aux)}
+    labels = {}
+    for m in re.finditer(r"\\newlabel\{([^}]+)\}\{", aux):  # the label's number is the first brace group
+        number, _ = braced(aux, m.end())
+        labels[m.group(1)] = re.sub(r"\\mbox\s*|[{}]|\s+", "", braced(number, 0)[0] if number.startswith("{") else number)
     keys = re.findall(r"\\bibitem\{([^}]+)\}", bbl)
     cite_no = {k: i + 1 for i, k in enumerate(keys)}
 
