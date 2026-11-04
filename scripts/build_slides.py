@@ -186,8 +186,8 @@ slide_figure("RQ1: routing curves drop more than AUROC suggests", "res_fig3_rout
 ], kicker="RESULTS · RQ1", fig_w=Inches(8.0))
 
 slide_figure("RQ2: where the deployed utility goes", "res_fig6_decomposition.png", [
-    "Domain shift: 70–85% is capability, beyond any router's reach.",
-    "Threshold transport is the largest recoverable term (0.04–0.09).",
+    "Domain shift (λ = 0.2): 70–85% is capability, beyond any router's reach.",
+    "Threshold transport is the largest recoverable term, and grows to 23–37% of the loss at λ = 0.3–0.5.",
     "Popularity shift: the loss spreads over all four terms.",
     "Calibration error of the benefit probe predicts transport (ρ = 0.88).",
 ], kicker="RESULTS · RQ2", fig_w=Inches(8.4))
@@ -241,7 +241,7 @@ table(s, [["Hypothesis", "Verdict"],
 slide_bullets("Conclusions", [
     "Evaluate a cascade by its routing curve and deployed utility, not by probe AUROC.",
     "Train the probe on the joint outcome of both models: the benefit of escalating.",
-    "Most of the loss under shift is model capability; the recoverable part is mostly the threshold.",
+    "Most of the loss under shift is model capability; the recoverable part is mostly the threshold, and grows with the price of escalation.",
     "Maintain the threshold, not the probe: 25–250 target labels recover 90% of the recoverable loss.",
     "Monitor scores and a small sample of outcomes, and keep a small scheduled label budget as insurance.",
 ], kicker="INFERENCE")

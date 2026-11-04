@@ -104,20 +104,20 @@ Durations assume part-time work alongside other courses. The core path is about 
 - [x] `cascade/simulate.py` + `cascade/metrics.py` plus a synthetic-data generator, with tests checking the RQ2 decomposition adds up exactly
 - [x] Generation + feature extraction, tested on a tiny random model (batch invariance, padding, log-probabilities)
 - [x] Pilot notebook `notebooks/kaggle_pilot.ipynb` and `scripts/pilot_report.py`
-- [ ] Kaggle setup (you): phone verification, internet on, a GitHub token secret if the repo is private
+- [x] Kaggle setup: phone verification, internet on, a GitHub token secret if the repo is private
 
 **Output:** tests pass locally, and the Kaggle notebook can import the package.
 
 ### Phase 1: Pilot (week 2, ~1 GPU-hour)
-- [ ] 500 questions per dataset through both Qwen models, with features extracted
+- [x] 500 questions per dataset through both Qwen models, with features extracted
 - [ ] Hand-label 50 answers per dataset
-- [ ] Check the gates: **G1** grader ≥ 95%, **G2** $p_{01}\ge0.10$ and $a_L-a_s\ge0.10$, **G3** probe AUROC ≥ 0.75. G4 (shift strength) is checked roughly here and properly in Phase 4.
-- [ ] Measure real throughput and correct the GPU estimates
+- [x] Check the gates: **G1** grader ≥ 95%, **G2** $p_{01}\ge0.10$ and $a_L-a_s\ge0.10$, **G3** probe AUROC ≥ 0.75. G4 (shift strength) is checked roughly here and properly in Phase 4.
+- [x] Measure real throughput and correct the GPU estimates
 
 **Decision point:** go ahead, or apply a fallback from METHODOLOGY §10 (for example, switch the small model to 0.5B).
 
 ### Phase 2: Full generation (week 3, ~5 GPU-hours)
-- [ ] Qwen pair over all ~60k questions in sharded background runs
+- [x] Qwen pair over all ~60k questions in sharded background runs
 - [ ] Publish the two Kaggle Datasets; record row counts and checksums in `docs/DATA_CARD.md`
 - [ ] Final grader audit: a random 100 per dataset plus every answer where the grading rules disagree
 
@@ -125,27 +125,27 @@ Durations assume part-time work alongside other courses. The core path is about 
 
 ### Phase 3: Probes (week 4)
 - [ ] Train probes over 7 layers × 3 poolings × 2 targets × 5 seeds on each family's source split
-- [ ] Log-probability baselines
+- [x] Log-probability baselines
 - [ ] In-distribution table: AUROC, Brier score, ECE
-- [ ] **Pre-registered selection rule:** the headline probe configuration is the one with the best *source-validation* AUROC. All configurations are still reported, and target data is never used for selection.
+- [x] **Pre-registered selection rule:** the headline probe configuration is the one with the best *source-validation* AUROC. All configurations are still reported, and target data is never used for selection.
 
 ### Phase 4: RQ1 and RQ2 (weeks 5–6)
-- [ ] α-sweeps for every target in both families, plus PopQA's natural bands
-- [ ] Measured severity $S(\alpha)$ for every mixture
-- [ ] FDA, NRQ, APGR, AUROC/ECE, TTR and budget drift against α, with bootstrap confidence intervals
-- [ ] Decomposition with stacked-bar plots for each family
-- [ ] Test H1–H4
+- [x] α-sweeps for every target in both families, plus PopQA's natural bands
+- [x] Measured severity $S(\alpha)$ for every mixture
+- [x] FDA, NRQ, APGR, AUROC/ECE, TTR and budget drift against α, with bootstrap confidence intervals
+- [x] Decomposition with stacked-bar plots for each family
+- [x] Test H1–H4
 
 ### Phase 5: RQ3 (weeks 7–8)
-- [ ] Recalibration arms R0–R5 at $k\in\{10,…,1000\}$, 20 label draws each
+- [x] Recalibration arms R0–R5 at $k\in\{10,…,1000\}$, 20 label draws each
 - [ ] Recovery fraction and $k_{90}$ for each arm, plus the SRE heatmaps showing how far each arm extends the envelope
-- [ ] Streaming simulation (abrupt and gradual drift, plus a no-drift control): regret against labels used, detection delay, false alarms
-- [ ] Test H5 and H6
+- [x] Streaming simulation (abrupt and gradual drift, plus a no-drift control): regret against labels used, detection delay, false alarms
+- [x] Test H5 and H6
 
 ### Phase 6: Write-up (week 9, plus the extended tier if time allows)
 - [ ] Apply [`literature_review_addendum.md`](literature_review_addendum.md) to the review
-- [ ] Paper-style report: introduction (from the review), method, results, limitations
-- [ ] Extended tier: Llama replication of the headline figures (~5 GPU-hours)
+- [x] Paper-style report: introduction (from the review), method, results, limitations
+- [x] Extended tier: Llama replication of the headline figures (~5 GPU-hours)
 
 ---
 
@@ -176,12 +176,10 @@ Durations assume part-time work alongside other courses. The core path is about 
 | Probe overfits PopQA's smaller source set | PCA before the probe, stronger L2 penalty, learning curves in the appendix |
 | Few-shot exemplars leak into the evaluation splits | Exemplar questions excluded from every split by `qid` |
 | Models trained on these benchmarks | Changes absolute accuracy, not the *relative* effect of shift; stated as a limitation |
-| Scope creep with one person | Strict core / extended / stretch tiers; nothing extended starts before Phase 5 is finished |
+| Scope creep | Strict core / extended / stretch tiers; nothing extended starts before Phase 5 is finished |
 
 ---
 
-## 7. Next steps
+## 7. Status
 
-1. **You:** phone-verify your Kaggle account, turn on internet and GPU in a test notebook, and create a Hugging Face account (accept the Llama licence now if you want the replication pair later).
-2. **Me:** build Phase 0 in this repo: the package scaffold, dataset loaders, grader with tests, the synthetic-data generator, `metrics.py` with the decomposition tests, and the pilot Kaggle notebook.
-3. **You:** run the pilot notebook on Kaggle (~1 GPU-hour) and send back the gate summary it prints.
+All core phases and the Llama replication are complete; the outputs are [`final_report.md`](final_report.md) and [`results_document.md`](results_document.md), and every deviation from this plan is recorded in [`METHODOLOGY_CHANGES.md`](METHODOLOGY_CHANGES.md). Beyond the plan, the study added a mixed-family cascade, conformal risk control (R6), outcome-aware stream monitoring and an LLM-judge re-grading.
