@@ -1,0 +1,11 @@
+router,predictor,spearman_rho,n
+benefit,calibration error (ECE),0.8842737094837935,50
+benefit,drop in 'helps' AUROC,0.7809363745498198,50
+benefit,score shift (KS),0.521344537815126,50
+correctness,calibration error (ECE),0.04446601958920634,50
+correctness,drop in 'helps' AUROC,0.1486358045048958,50
+correctness,score shift (KS),0.3552943418883901,50
+logprob_mean,drop in 'helps' AUROC,0.4608881748288111,50
+logprob_mean,score shift (KS),0.6134448025782956,50
+logprob_min,drop in 'helps' AUROC,0.6113318824428094,50
+logprob_min,score shift (KS),-0.013893906419154759,50

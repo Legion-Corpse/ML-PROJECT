@@ -1,0 +1,38 @@
+cells,kind,pairs,questions
+triviaqa/probe_train ~ triviaqa/probe_train,near-duplicate (Jaccard >= 0.9),13,26
+triviaqa/probe_train ~ triviaqa/probe_val,near-duplicate (Jaccard >= 0.9),10,20
+triviaqa/probe_train ~ triviaqa/test,near-duplicate (Jaccard >= 0.9),8,16
+triviaqa/calib ~ triviaqa/probe_train,near-duplicate (Jaccard >= 0.9),6,12
+sciq/label_pool ~ sciq/test,near-duplicate (Jaccard >= 0.9),4,8
+sciq/test ~ sciq/test,near-duplicate (Jaccard >= 0.9),4,8
+triviaqa/calib ~ triviaqa/probe_val,near-duplicate (Jaccard >= 0.9),4,8
+triviaqa/probe_val ~ triviaqa/test,near-duplicate (Jaccard >= 0.9),4,8
+popqa:T1/test ~ popqa:source/test,near-duplicate (Jaccard >= 0.9),3,6
+popqa:source/probe_train ~ popqa:source/probe_train,near-duplicate (Jaccard >= 0.9),3,6
+popqa:T1/test ~ popqa:source/calib,near-duplicate (Jaccard >= 0.9),2,4
+triviaqa/calib ~ triviaqa/calib,near-duplicate (Jaccard >= 0.9),2,4
+triviaqa/calib ~ triviaqa/test,near-duplicate (Jaccard >= 0.9),2,4
+nq_open/label_pool ~ triviaqa/probe_train,near-duplicate (Jaccard >= 0.9),1,2
+nq_open/test ~ nq_open/test,near-duplicate (Jaccard >= 0.9),1,2
+popqa:T1/label_pool ~ popqa:T1/test,near-duplicate (Jaccard >= 0.9),1,2
+popqa:T1/label_pool ~ popqa:source/calib,near-duplicate (Jaccard >= 0.9),1,2
+popqa:T1/label_pool ~ popqa:source/test,near-duplicate (Jaccard >= 0.9),1,2
+popqa:T1/test ~ popqa:T1/test,near-duplicate (Jaccard >= 0.9),1,2
+popqa:T1/test ~ popqa:T2/label_pool,near-duplicate (Jaccard >= 0.9),1,2
+popqa:T1/test ~ popqa:T2/test,near-duplicate (Jaccard >= 0.9),1,2
+popqa:T1/test ~ popqa:T3/test,near-duplicate (Jaccard >= 0.9),1,2
+popqa:T3/test ~ popqa:source/probe_train,near-duplicate (Jaccard >= 0.9),1,2
+popqa:source/probe_train ~ popqa:source/probe_val,near-duplicate (Jaccard >= 0.9),1,2
+popqa:source/probe_train ~ popqa:source/test,near-duplicate (Jaccard >= 0.9),1,2
+sciq/label_pool ~ sciq/label_pool,near-duplicate (Jaccard >= 0.9),1,2
+sciq/test ~ triviaqa/probe_train,near-duplicate (Jaccard >= 0.9),1,2
+triviaqa/test ~ triviaqa/test,near-duplicate (Jaccard >= 0.9),1,2
+popqa:source/probe_train ~ popqa:source/test,shared PopQA subject,251,573
+popqa:source/calib ~ popqa:source/probe_train,shared PopQA subject,93,203
+popqa:source/calib ~ popqa:source/test,shared PopQA subject,87,188
+popqa:T1/label_pool ~ popqa:T1/test,shared PopQA subject,55,120
+popqa:source/probe_train ~ popqa:source/probe_val,shared PopQA subject,55,117
+popqa:source/probe_val ~ popqa:source/test,shared PopQA subject,51,109
+popqa:T2/label_pool ~ popqa:T2/test,shared PopQA subject,49,104
+popqa:T3/label_pool ~ popqa:T3/test,shared PopQA subject,24,49
+popqa:source/calib ~ popqa:source/probe_val,shared PopQA subject,18,37

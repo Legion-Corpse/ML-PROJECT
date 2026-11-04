@@ -1,6 +1,9 @@
 """Figures for the results document (PNG, 200 dpi) from the analysis outputs.
 
-    python scripts/make_result_figures.py --analysis runs/analysis --results results --out docs/figures
+    python scripts/make_result_figures.py --analysis results --results results --out docs/figures
+
+Every input is committed under results/ (probe_selection.csv, outcomes.csv.gz and the analysis CSVs), so
+the figures can be regenerated without the generation runs. `--analysis runs/analysis` also works.
 """
 
 from __future__ import annotations
@@ -70,7 +73,8 @@ def fig_probe_auroc(analysis: Path, out: Path):
 
 
 def fig_headroom(analysis: Path, out: Path):
-    o = pd.read_parquet(analysis / "outcomes.parquet")
+    o = (pd.read_parquet(analysis / "outcomes.parquet") if (analysis / "outcomes.parquet").exists()
+         else pd.read_csv(analysis / "outcomes.csv.gz"))
     o = o[o.split == "test"].copy()
     o["group"] = np.where(o.dataset == "popqa", "PopQA " + o.band.fillna(""), o.dataset)
     order = ["triviaqa", "nq_open", "hotpotqa", "sciq", "PopQA source", "PopQA T1", "PopQA T2", "PopQA T3"]
