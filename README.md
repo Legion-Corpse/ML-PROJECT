@@ -6,6 +6,8 @@ Sankalp Arya · Aditya Chetan Thakar · Abhyuday Gupta · Shaurya Jain
 
 **Read first:** the final report, [`docs/final_report.pdf`](docs/final_report.pdf) (IEEE conference format; LaTeX source [`docs/final_report.tex`](docs/final_report.tex), Markdown copy [`docs/final_report.md`](docs/final_report.md)) · full results in [`docs/results_document.md`](docs/results_document.md) · the project explained from the basics in [`docs/project_explained.md`](docs/project_explained.md)
 
+**Interactive demo:** open [`demo/simulator.html`](demo/simulator.html) in any browser. It works offline and shows the cascade on real questions, the routing curve falling as the shift grows, the loss decomposition, threshold recovery against the label budget, and the live-stream policies, all computed from `results/`.
+
 ## Overview
 
 The system under study is a two-model LLM cascade:
@@ -59,6 +61,12 @@ python scripts/summary_tables.py --results results
 
 ```bash
 cd docs && latexmk -pdf final_report.tex && cd .. && python scripts/report_md.py
+```
+
+**The interactive demo** (from the committed outputs; rewrites `demo/simulator.html`):
+
+```bash
+python scripts/build_simulator.py
 ```
 
 **The question table and the graded outcomes from the public datasets** (the rebuilt table has the same 57,794 questions and splits as the generation run, and the graded outcomes reproduce the capability table exactly):
@@ -119,11 +127,15 @@ scripts/
   make_result_figures.py figures for the results document
   build_docx.py          Markdown -> .docx (then PDF via LibreOffice) for the methodology and results documents
   report_md.py           Markdown copy of the final report from its LaTeX build
+  build_simulator.py     the interactive demo page from the committed outputs
 notebooks/
   kaggle_pilot.ipynb            the pilot run on Kaggle (2xT4)
   kaggle_pilot_fallback.ipynb   the same pilot with the Qwen2.5-0.5B fallback
   kaggle_full_run.ipynb         full generation (run twice: small, then large)
   kaggle_extension.ipynb        sampled answers, the Llama replication and the LLM judge
+demo/
+  simulator.html         interactive demo (self-contained, opens offline)
+  template.html          page template that build_simulator.py fills with the data
 tests/                   pytest suite (no GPU or downloads needed)
 results/                 analysis outputs behind every table and figure (llama/, mixed/: other pairs; judge/: judge grading)
 data/                    judge_items.csv.gz: every answer of both models
