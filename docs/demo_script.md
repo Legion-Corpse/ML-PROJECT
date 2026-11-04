@@ -123,9 +123,9 @@ shift at all.
 This is a **routing curve**. For every escalation rate on the horizontal axis, it shows the cascade's
 accuracy. The grey line is a perfect router and the dotted line is random escalation. *[Point at the two
 markers.]* The black dot is where our old threshold sits: it sends about **90%** of questions to the large
-model. The hollow circle is the best threshold for the current traffic. Right now they almost coincide: the
-**regret**, the utility we lose by using the old threshold instead of the best one, is only **0.004** per
-question.
+model. The hollow circle is the best threshold for the current traffic. They sit at different escalation rates,
+but the curve is nearly flat up there, so they are worth almost the same: the **regret**, the utility we lose
+by using the old threshold instead of the best one, is only **0.004** per question.
 
 *[Press **P**. Pause at **40%** by pressing P again.]*
 
