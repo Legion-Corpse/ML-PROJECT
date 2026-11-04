@@ -184,10 +184,19 @@ deformation (RQ1), threshold transfer regret (RQ2), and drift-triggered recalibr
 ### 3.2 Models, chosen by a pre-registered rule
 
 - **Main pair:** Qwen2.5-0.5B-Instruct (small) → Qwen2.5-7B-Instruct (large).
-- We originally planned a 1.5B small model, but a **pilot gate fixed in advance** required the large model to
-  fix at least 10% of source questions and beat the small model by at least 10 points; the 1.5B model failed
-  it on PopQA, and the pre-specified fallback (0.5B) passed. We followed our own rule rather than our
-  preference, which is what a pre-registered design requires.
+- Before the full run we did a **pilot**: a small trial run (500 questions per dataset) to check that the
+  setup is worth spending the GPU budget on. Each check in the pilot is a **gate**, a pass/fail test written
+  down *before* the pilot, together with what we would do if it failed. There were three:
+  - **G1, grader:** the automatic grader agrees with careful manual grading on at least 95% of answers.
+  - **G2, headroom:** on source questions the large model fixes at least 10% of the small model's mistakes
+    (small wrong, large right) and is at least 10 accuracy points better overall. Without this headroom
+    there is little for the router to win, so the study would be meaningless.
+  - **G3, probe:** the best probe reaches AUROC ≥ 0.75 on held-out source data, so the hidden states carry
+    a usable signal.
+- We originally planned Qwen2.5-1.5B as the small model, but it **failed G2 on PopQA**: the 7B model fixed
+  only 8.4% of questions and was 6.5 points better. The fallback written down in advance was the 0.5B model,
+  which passed all three gates (G2 on PopQA: 15.9% fixed, 14.3 points better). We followed our own rule
+  rather than our preference, which is what a pre-registered design requires.
 - **Replications:** Llama-3.2-1B → Llama-3.1-8B, and a mixed-family cascade, Qwen2.5-0.5B → Llama-3.1-8B.
 - Same prompt for all models: the model's own chat template, five hand-written examples, greedy decoding, at
   most 32 new tokens.
@@ -594,6 +603,9 @@ recover 90% of what a router can recover, while the probe's AUROC would never ha
 | Pooling | How token states are summarised: last prompt token, last answer token, or mean over answer tokens. |
 | λ (lambda) | The cost of one escalation, in accuracy points. |
 | Utility | Accuracy − λ × escalation rate. |
+| Pilot | A small trial run before the full experiment, used to check the setup. |
+| Gate | A pass/fail check on the pilot, fixed in advance together with the action to take if it fails. |
+| Pre-registration | Writing down hypotheses, rules and fallbacks before seeing the results, so they cannot be tuned to the data. |
 | Severity α | The fraction of target questions in a test mixture. |
 | AUROC | Probability a score ranks a random positive above a random negative (0.5 = random). |
 | Routing curve, NRQ, FDA, TTR, AG, SRE | See Section 3.6. |
