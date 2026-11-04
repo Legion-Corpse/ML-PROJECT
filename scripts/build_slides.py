@@ -248,8 +248,8 @@ slide_bullets("Conclusions", [
 
 slide_bullets("Limitations and future work", [
     "Closed-book short-answer QA only; three model pairs from two families.",
-    "Rule-based grading under-credits paraphrases (SciQ kept exploratory); an LLM-judge grader is implemented "
-    "and ready to run.",
+    "Rule grading under-credits paraphrases, an LLM judge over-credits coarse answers; the audit lies between. "
+    "Conclusions hold under both, but the domain-shift transport loss ranges 0.01–0.09.",
     "Detectors raised slightly more false alarms on test traffic than budgeted.",
     "Next: other tasks and long-form answers, faster outcome monitoring, larger small models.",
 ], kicker="OUTLOOK")

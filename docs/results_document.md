@@ -23,7 +23,7 @@ Throughout, utility is $U_\lambda = A - \lambda r$ (accuracy minus $\lambda$ tim
 ### A.1 Experimental setup in brief
 
 1. **Generation.** Both models answered all 57,794 closed-book questions once (greedy decoding, fp16, two T4 GPUs; 3.1 GPU-hours in total). The small model's hidden states were stored at 7 of its 24 layers (4, 7, 11, 14, 17, 21, 24) with three poolings: the last prompt token (a pre-generation state), the last answer token and the mean over answer tokens.
-2. **Grading.** Answers were graded offline against the gold aliases with a rule-based grader (exact match, whole-word containment with guards against negations and lists). A stratified audit of 896 non-test answers showed 96.1% agreement between the grader and the audit labels (Wilson 95% interval 92.6–98.0%). SciQ alone reached only 82.8% (75.6–88.2%), below the 90% line fixed in advance, so SciQ is reported as an **exploratory** target and is excluded from the confirmatory conclusions. Every headline result was re-computed with exact-match-only grading (A.7).
+2. **Grading.** Answers were graded offline against the gold aliases with a rule-based grader (exact match, whole-word containment with guards against negations and lists). A stratified audit of 896 non-test answers showed 96.1% agreement between the grader and the audit labels (Wilson 95% interval 92.6–98.0%). SciQ alone reached only 82.8% (75.6–88.2%), below the 90% line fixed in advance, so SciQ is reported as an **exploratory** target and is excluded from the confirmatory conclusions. Every headline result was re-computed with exact-match-only grading and with an LLM judge (A.7).
 3. **Probes.** For each family, a correctness probe (binary, $v = 1 - \hat P(s{=}1)$) and a benefit probe (four joint outcomes, $v = \hat p_{01} - \hat p_{10}$) were trained for all 21 layer × pooling configurations on the source probe-train split. The L2 strength was chosen by probe-validation log-loss, and the reported (headline) configuration is the one with the highest probe-validation AUROC for its own positive class. No calibration, test or target row was used for any choice.
 4. **Shift.** Family A (domain shift): source TriviaQA, targets NQ-Open, HotpotQA and SciQ (exploratory), mixtures of 3,000 queries. Family B (popularity shift): source = the most popular 40% of PopQA, targets = three less popular bands T1 > T2 > T3, mixtures of 1,200 queries, each run as drawn and in a relation-stratified variant that matches the source mix of question types. Severities $\alpha \in \{0, 0.1, \dots, 1\}$, five mixture seeds.
 5. **Thresholds and baselines.** Every router's threshold $t_S$ was tuned on the source calibration split only. The baselines are the mean and the minimum token log-probability of the small model's answer, random routing at equal cost, the two trivial policies (never or always escalate) and the oracle router.
@@ -226,6 +226,38 @@ The domain targets are almost perfectly separable from TriviaQA in the probe's f
 - **What predicts TTR.** Across severities and targets, the benefit probe's calibration error (ECE of $v$ against the realised $l - s$) predicts its excess TTR closely (Spearman ρ = 0.88, $n = 50$), and so does the drop in its "helps" AUROC (ρ = 0.78), while the score shift (KS) is a weaker predictor (ρ = 0.52). For the correctness probe, ECE does not predict TTR at all (ρ = 0.04): a probe can stay calibrated for small-model correctness while the value of escalation changes underneath it.
 - **Budget mode.** A threshold calibrated to escalate 20% of source traffic escalates only 7–8% on NQ-Open and HotpotQA (benefit probe) and overspends by 9 points on SciQ, so fixed budgets are not kept under shift either.
 - **Grader sensitivity.** With exact-match-only grading, every conclusion holds. For the benefit probe at $\alpha = 1$ (mean of five seeds), TTR changes by at most 0.003 (refined vs exact-match grading: NQ-Open 0.041 vs 0.043, HotpotQA 0.093 vs 0.091, PopQA bands 0.036–0.042 vs 0.033–0.042), and the capability-then-transport ordering of the Family A decomposition is unchanged.
+
+**LLM-judge re-grading.** As a second grader, Llama-3.1-8B-Instruct, a model from a different family than both models of the pair, judged all 115,588 answers. It saw the question, the gold aliases and the answer, was told to credit paraphrases, synonyms and harmless extra detail, and its verdict is the probability of YES against NO for its first reply token. On the audit sample it agrees with the audit labels more often than the rule grader overall (97.6% [94.6, 99.0] against 96.1%) and on four of five datasets, but not on NQ-Open (92.6% against 95.9%). On SciQ it reaches 88.8% [82.4, 93.1], still below the 90% line fixed in advance, so SciQ remains exploratory.
+
+**Table 8b.** Weighted accuracy estimates on the audit sample: rule grader, LLM judge and audit labels.
+
+| Dataset | Model | Rule grader | LLM judge | Audit labels | Judge false positives |
+|---|---|---:|---:|---:|---:|
+| NQ-Open | large | 0.155 | 0.333 | 0.220 | 0.114 |
+| HotpotQA | large | 0.163 | 0.277 | 0.242 | 0.035 |
+| SciQ (expl.) | large | 0.583 | 0.875 | 0.799 | 0.077 |
+| TriviaQA | large | 0.612 | 0.658 | 0.643 | 0.016 |
+| PopQA | large | 0.122 | 0.136 | 0.154 | 0.000 |
+
+On the domain targets and SciQ the two graders bracket the audit labels: the rule grader under-credits, the judge over-credits. On TriviaQA and PopQA both are within two points of them. Most of the judge's false positives are answers coarser than the gold ("1983" for "March 25, 1983", "Florida" for "South Florida"), which the audit counted as wrong, and a few are gold answers that have gone out of date. The bias is largest for the large model on NQ-Open and HotpotQA, exactly where the domain-shift losses were measured.
+
+**Table 8c.** Headline results under the two graders (benefit probe unless stated, $\lambda = 0.2$, mean of five seeds; the probes are the same, only the grading of outcomes changes).
+
+| Quantity | Grader | NQ-Open | HotpotQA | PopQA T1 | PopQA T2 | PopQA T3 |
+|---|---|---:|---:|---:|---:|---:|
+| NRQ at $\alpha = 1$ | rule | 0.187 | 0.115 | 0.221 | 0.288 | 0.250 |
+| | judge | 0.222 | 0.114 | 0.147 | 0.174 | 0.234 |
+| Capability term | rule | 0.289 | 0.256 | 0.044 | 0.027 | −0.061 |
+| | judge | 0.192 | 0.214 | 0.045 | 0.032 | −0.062 |
+| Transport term | rule | 0.037 | 0.089 | 0.032 | 0.038 | 0.037 |
+| | judge | 0.009 | 0.042 | 0.024 | 0.030 | 0.034 |
+| TTR | rule | 0.041 | 0.093 | 0.036 | 0.042 | 0.041 |
+| | judge | 0.011 | 0.045 | 0.030 | 0.037 | 0.041 |
+
+At the source, the benefit probe's NRQ is 0.349 (TriviaQA) and 0.381 (PopQA) under the judge, against −0.041 and −0.248 for the correctness probe, so the gap between the two probe targets is unchanged.
+
+- **Robust to the grader:** the benefit probe routes far better than the correctness probe; capability is the largest term of the domain-shift loss; the popularity-shift results (where both graders agree with the audit at 97–98%) barely move.
+- **Grader-dependent:** the *size* of the threshold transport loss on domain shift. A judge that credits the large model's coarser answers shrinks the large model's loss of advantage on NQ-Open and HotpotQA, so the frozen threshold, which keeps escalating, is less wrong: transport falls from 0.037 to 0.009 on NQ-Open and from 0.089 to 0.042 on HotpotQA. The audit labels lie between the two graders, so the true transport loss on domain shift lies between these values.
 
 ### A.8 RQ3: recovering the loss of a frozen threshold
 
@@ -439,7 +471,7 @@ Because every model answered every question, a cascade across families needs no 
 ### B.4 Weaknesses and limitations
 
 - **Small-model capacity.** The 0.5B model is weak (accuracy 0.05–0.25), so most of the deployed loss comes from the large model's advantage collapsing rather than from the router. A larger small model would shift the balance towards the router-controlled terms.
-- **Grader under-crediting.** The audit shows the grader misses some correct paraphrases (false-negative rate 5.4% overall, higher for the large model and for SciQ). This understates both models' accuracy and the gap between them, by amounts that differ across datasets. Results compare the same grader across severities, and exact-match grading gives the same conclusions, but absolute accuracies should be read as lower bounds.
+- **Grader under-crediting.** The audit shows the grader misses some correct paraphrases (false-negative rate 5.4% overall, higher for the large model and for SciQ). This understates both models' accuracy and the gap between them, by amounts that differ across datasets. An LLM judge errs the other way, crediting coarser answers, and the audit labels lie between the two graders. The qualitative conclusions hold under both, but the size of the domain-shift transport loss does not: it is 0.037–0.089 under the rule grader and 0.009–0.042 under the judge (A.7).
 - **Accounting, not causation.** The decomposition attributes the loss to terms but does not prove what caused each one. In particular, routing efficiency depends on the mix of joint outcomes as well as on the probe's ordering.
 - **Three model pairs, one task.** The results come from two same-family pairs (Qwen2.5, Llama-3) and one mixed-family pair, all on closed-book short-answer QA; other tasks or long-form answers may behave differently.
 - **Detector false alarms above budget.** The detectors were calibrated to one false alarm per 10,000 queries on calibration-split resamples, but on test-split traffic they raised 1.1–2 per 10,000, because the two splits' score distributions differ slightly.
@@ -453,7 +485,7 @@ Because every model answered every question, a cascade across families needs no 
 ### C.1 Conclusions for each research question
 
 - **RQ1 (frontier stability).** The routing curve of a hidden-state cascade deforms substantially under both kinds of shift: about 0.25 accuracy averaged over all escalation rates for domain shift and 0.11–0.13 for popularity shift (T1, T2). Most of the deformation is a downward shift of the whole curve caused by the two models' lower accuracy. The rest is a flattening of the probe's ordering (NRQ halves). Single-point metrics and AUROC both understate this. The Llama pair shows the same collapse on domain shift (NRQ 0.37 → 0.07–0.09); on popularity shift its routing quality falls less (0.33 → 0.11–0.30).
-- **RQ2 (failure attribution).** Capability is the largest term under domain shift (70–85% of the loss). Threshold transport is the largest term a router can recover (0.036–0.088) and grows steadily with severity. Under popularity shift, once the relation mix is controlled, the loss splits across all four terms, with capability and transport the largest. Score miscalibration of the benefit probe predicts transport closely (ρ = 0.88). The correctness probe's calibration does not, because it measures the wrong quantity. With the stronger Llama pair, capability dominates both families and transport remains the largest recoverable term.
+- **RQ2 (failure attribution).** Capability is the largest term under domain shift (70–85% of the loss). Threshold transport is the largest term a router can recover (0.036–0.088 under the rule grader, 0.009–0.042 under an LLM judge that credits coarser answers) and grows steadily with severity. Under popularity shift, once the relation mix is controlled, the loss splits across all four terms, with capability and transport the largest. Score miscalibration of the benefit probe predicts transport closely (ρ = 0.88). The correctness probe's calibration does not, because it measures the wrong quantity. With the stronger Llama pair, capability dominates both families and transport remains the largest recoverable term.
 - **RQ3 (recovery efficiency).** The transport loss is cheap to recover once labels are available. Re-tuning the threshold on target labels alone recovers about 70–90% of it with 10–25 labels and 90% with 25–250 at full shift. At moderate shift, pooling a few target labels with the source calibration data is more reliable. Label-free recalibration does not substitute for labels: keeping the escalation rate fixed makes things worse, and importance weighting recovers at most about a seventh at full shift. Refitting the probe recovers less than moving the threshold at full shift and pays off only at moderate shift with several hundred labels. Conformal risk control certifies the source's missed-fix rate on the target but recovers utility only where the shift makes fixable errors rare. In a live stream, drift-triggered recalibration matches a fixed schedule with about a third of the labels when the shift moves the probe's scores (domain shift), but misses most popularity shifts, which leave the scores almost unchanged; monitoring a sparse sample of outcomes as well catches nearly all of them, though too slowly to beat a fixed schedule there.
 
 ### C.2 Status of the hypotheses
@@ -478,7 +510,7 @@ The gap this project addresses is that uncertainty signals, including hidden-sta
 
 ### C.4 Future work
 
-1. **Model-based grading.** Grade every answer with an LLM judge (Llama-3.1-8B) that credits paraphrases, validate it against the audit labels, and re-run the analysis under judge grading, to show whether SciQ can return to the confirmatory set and whether the rule grader's under-crediting changes any conclusion.
+1. **Tighter grading.** The rule grader and the LLM judge bracket the audit labels from below and above; a larger audit, or a judge instructed to reject answers coarser than the reference, would narrow the range of the domain-shift transport loss and could return SciQ to the confirmatory set.
 2. **Other tasks and answer formats.** Long-form answers, reasoning tasks and retrieval-augmented settings, where correctness is graded differently and escalation costs differ more between queries.
 3. **Faster outcome monitoring.** Sequential tests that use the probe's predicted benefit as a control variate, which could detect outcome-only shifts with far fewer labels than the plain CUSUM used here.
 4. **Larger small models.** Small models of 1.5–3B parameters, where the router-controlled terms should make up a larger part of the loss.
