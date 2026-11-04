@@ -6,3 +6,12 @@ __pycache__/
 runs/
 *.npz
 *.parquet
+# LaTeX build files of the final report
+docs/*.aux
+docs/*.bbl
+docs/*.blg
+docs/*.log
+docs/*.out
+docs/*.fls
+docs/*.fdb_latexmk
+docs/*.synctex.gz

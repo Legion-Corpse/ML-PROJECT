@@ -4,6 +4,9 @@
 
 Every input is committed under results/ (probe_selection.csv, outcomes.csv.gz and the analysis CSVs), so
 the figures can be regenerated without the generation runs. `--analysis runs/analysis` also works.
+
+With --paper, the four figures of the final report are written as vector PDFs to <out>/paper/, drawn at the
+IEEE two-column text width with 8 pt text and without the overall title (the caption carries it).
 """
 
 from __future__ import annotations
@@ -38,7 +41,26 @@ plt.rcParams.update({
 })
 
 
+PAPER = {"on": False, "width": 7.0}  # inches; IEEEtran two-column text width is 7.16 in
+
+
 def save(fig, out: Path, name: str):
+    if PAPER["on"]:
+        if fig._suptitle is not None:  # the overall title moves to the LaTeX caption
+            fig._suptitle.remove()
+            fig._suptitle = None
+        axes = fig.get_axes()
+        if len(axes) == 1:
+            axes[0].set_title("")
+        w, h = fig.get_size_inches()
+        anchors = [leg.get_bbox_to_anchor().transformed(fig.transFigure.inverted()) for leg in fig.legends]
+        new_h = h * PAPER["width"] / w * PAPER.get("stretch", {}).get(name, 1.0)
+        fig.set_size_inches(PAPER["width"], new_h)
+        for leg, bb in zip(fig.legends, anchors):  # keep each figure legend's offset in inches, not in figure fraction
+            leg.set_bbox_to_anchor((bb.x0, bb.y0 * h / new_h), transform=fig.transFigure)
+        out = out / "paper"
+        out.mkdir(parents=True, exist_ok=True)
+        name = Path(name).with_suffix(".pdf").name
     fig.savefig(out / name, dpi=200, bbox_inches="tight")
     plt.close(fig)
     print("wrote", out / name)
@@ -299,8 +321,21 @@ def main() -> None:
     ap.add_argument("--analysis", type=Path, required=True)
     ap.add_argument("--results", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--paper", action="store_true", help="vector figures for the IEEE-format final report")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.paper:
+        PAPER["on"] = True
+        PAPER["stretch"] = {"res_fig3_routing_curves.png": 0.95, "res_fig8_recovery.png": 1.0,
+                            "res_fig9_stream_regret.png": 0.88, "res_fig6_decomposition.png": 0.9}
+        plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42,  # TrueType: IEEE PDF checks reject Type 3 fonts
+                             "font.size": 8, "axes.titlesize": 8, "legend.fontsize": 7.5,
+                             "xtick.labelsize": 7.5, "ytick.labelsize": 7.5})
+        fig_curves(args.results, args.out)
+        fig_decomposition(args.results, args.out)
+        fig_recovery(args.results, args.out)
+        fig_stream_regret(args.results, args.out)
+        return
     fig_probe_auroc(args.analysis, args.out)
     fig_headroom(args.analysis, args.out)
     if (args.results / "curves.csv").exists():

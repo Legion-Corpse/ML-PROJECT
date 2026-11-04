@@ -1,0 +1,585 @@
+% Final report: IEEE conference format (IEEEtran).
+% Build: cd docs && latexmk -pdf final_report.tex   (pdflatex + bibtex; references in final_report.bib)
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{textcomp}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/paper/}{figures/}}
+\hypersetup{pdftitle={Hidden-State Cascade Stability Under Query Distribution Shift},
+  pdfauthor={Sankalp Arya, Aditya Chetan Thakar, Abhyuday Gupta, Shaurya Jain},
+  pdfkeywords={distribution shift, drift detection, hidden-state probes, language model cascades, model routing}}
+
+\newcommand{\triv}{\mathrm{triv}}
+\newcommand{\TTR}{\mathrm{TTR}}
+
+\begin{document}
+\bstctlcite{IEEEexample:BSTcontrol}
+
+\title{Hidden-State Cascade Stability Under Query Distribution Shift: Frontier Deformation, Threshold Transfer
+Regret, and Drift-Triggered Recalibration in Open-Weight Language Model Cascades}
+
+\author{\IEEEauthorblockN{Sankalp Arya}\IEEEauthorblockA{240905578}
+\and
+\IEEEauthorblockN{Aditya Chetan Thakar}\IEEEauthorblockA{240905588}
+\and
+\IEEEauthorblockN{Abhyuday Gupta}\IEEEauthorblockA{240905576}
+\and
+\IEEEauthorblockN{Shaurya Jain}\IEEEauthorblockA{240905598}}
+
+\maketitle
+
+\begin{abstract}
+A two-model cascade lets a small language model answer every query and escalates to a larger model when a
+probe on the small model's hidden states scores the query above a threshold. The threshold is fitted on
+one query distribution and deployed on traffic that drifts; we measure the cost. Both models answered
+57,794 closed-book questions once; shift was constructed offline as source--target mixtures of exactly
+known severity, for a domain shift (TriviaQA to NQ-Open and HotpotQA) and a popularity shift (popular to
+obscure PopQA entities). Under full domain shift the cascade's accuracy--cost
+curve drops by about 0.26 accuracy at every escalation rate, and at moderate shift its deployed utility
+already falls while the probe's AUROC stays flat. An exact accounting identity attributes 72--87\% of the
+domain-shift loss to the large model's shrinking advantage, which no router can recover, and identifies the
+misplaced source threshold as the largest recoverable term, whose share grows to a quarter to a third of the
+loss when escalation is priced higher. A probe trained on the joint outcome of both models routes well,
+whereas a probe trained to detect the small model's errors, although the better error detector, routes no
+better than random. Re-tuning the threshold on 25--250 target labels recovers 90\% of the recoverable loss;
+label-free fixes do not. On live streams, score-triggered recalibration matches a fixed schedule with a third
+of the labels under domain shift but misses most popularity shifts. The findings replicate on
+Llama-3.2-1B$\to$Llama-3.1-8B and on a mixed-family cascade.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Distribution shift, drift detection, hidden-state probes, language model cascades, model routing,
+threshold recalibration.
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Large language models differ by orders of magnitude in cost, and most queries do not need the largest one.
+A \emph{cascade} exploits this: a small model answers every query, and a decision rule sends a query to a
+larger model only when the small model's answer is likely to be wrong. When the decision rule reads the
+small model's internal activations, as a lightweight linear \emph{probe} on its hidden states, the routing
+decision costs almost nothing beyond the small model's own forward pass.
+
+The decision rule ends in a threshold, and the threshold is a single number fitted on whatever traffic was
+available during development. Deployment traffic does not stay put: new question styles appear, topics move
+towards less familiar entities, and the probe's scores move with them. The same threshold can then land on a
+very different point of the accuracy--cost trade-off, escalating too much or too little.
+
+Existing work evaluates the two halves of this system separately. Uncertainty signals under dataset shift,
+including hidden-state probes, are judged by their own ranking and calibration metrics
+\cite{stacey2026hidden,ovadia2019trust}; the closest decision-level precedent calibrates one model's
+abstention threshold on one question-answering domain and tests it on others \cite{kamath2020selective}; and
+LLM routers and cascades are evaluated by cost--quality curves on fixed benchmarks
+\cite{ong2025routellm,chen2024frugalgpt}, not as a function of a controlled, graded shift. No study, to our
+knowledge, measures how a hidden-state cascade's accuracy--cost behaviour degrades as a shift grows, accounts
+for where the deployed loss comes from, and compares what it costs to recover it. This study addresses that
+gap with three research questions:
+\begin{itemize}
+\item \textbf{RQ1 (frontier stability).} How does the cascade's accuracy--cost routing curve change as
+query shift increases, beyond AUROC or accuracy at a single operating point?
+\item \textbf{RQ2 (failure attribution).} How much of the deployed loss comes from the models' capability,
+the room left for any router, the probe's routing efficiency, and the transport error of the source
+threshold?
+\item \textbf{RQ3 (recovery efficiency).} How many labels do recalibration strategies need to recover the
+loss of a frozen threshold, statically and on a live stream?
+\end{itemize}
+
+The contributions are:
+\begin{enumerate}
+\item a measurement design that turns two benchmarks into a dose--response curve, by mixing source and
+target queries at an exactly controlled severity, together with an exact four-term accounting identity for
+the deployed loss;
+\item evidence, on three model pairs, that the probe's training target matters more than its
+representation: a probe trained on the joint outcome of both models routes well, while a better error
+detector does not route at all;
+\item a comparison of seven recalibration strategies, from label-free to conformal, at fixed label budgets,
+and of scheduled, score-triggered and outcome-aware recalibration on prequential streams.
+\end{enumerate}
+Section~\ref{sec:related} reviews related work, Section~\ref{sec:method} describes the method,
+Section~\ref{sec:results} reports the results, and Sections~\ref{sec:discussion}
+and~\ref{sec:conclusion} discuss them and conclude. Six hypotheses fixed before the analysis are assessed in
+the Appendix.
+
+\section{Related Work}\label{sec:related}
+
+\subsection{Hidden-State Probes}
+A language model's internal activations encode whether its own answer is likely to be correct, often more
+reliably than its output probabilities \cite{kadavath2022know,azaria2023internal,orgad2025llms}. Linear
+probes on these activations are cheap and accurate in distribution, but their robustness under shift
+depends on the layer and token position they read \cite{stacey2026hidden}.
+
+\subsection{Uncertainty Under Shift}
+Predictive uncertainty degrades under dataset shift \cite{ovadia2019trust}, and selective question
+answering, where a model abstains on questions it is unsure about, transfers poorly across domains
+\cite{kamath2020selective}. These studies measure the uncertainty signal; they do not follow it into a
+deployed decision with a cost.
+
+\subsection{Cascades and Routing}
+FrugalGPT \cite{chen2024frugalgpt} and RouteLLM \cite{ong2025routellm} route queries between models to trade
+cost against quality and report cost--quality curves on fixed benchmarks. Learning-to-defer theory shows
+that the optimal deferral rule depends on the paired outcome of both models and that confidence-based
+deferral can fail \cite{jitkrittum2023cascade,mozannar2020defer}.
+
+\subsection{Recalibration and Monitoring}
+Covariate-shift weighting \cite{tibshirani2019covariate}, isotonic recalibration \cite{guo2017calibration}
+and conformal risk control \cite{angelopoulos2024crc} adjust a decision rule to new data with different
+amounts of labelling; two-sample tests and cumulative-sum (CUSUM) statistics detect drift without labels
+\cite{rabanser2019failing,page1954cusum}.
+
+\section{Method}\label{sec:method}
+
+\subsection{Cascade, Cost, and Utility}
+For a query $x$ the small model $f_s$ answers, a probe assigns an escalation score $v(x)$, and the cascade
+escalates iff $v(x)>t$ (Fig.~\ref{fig:cascade}). With $s(x),l(x)\in\{0,1\}$ the correctness of the small and
+the large model, the cascade's correctness is $l(x)$ if the query is escalated and $s(x)$ otherwise. The
+accuracy $A(t)$ and the escalation rate $r(t)$ define the utility
+\begin{equation}
+U_\lambda(t) = A(t) - \lambda\, r(t), \label{eq:utility}
+\end{equation}
+where $\lambda$ is the price of one escalation in accuracy units (headline $\lambda=0.2$, swept over
+$\{0.05,0.1,0.2,0.3,0.5\}$). Escalating a query changes the utility by $l-s-\lambda$, so a query is worth
+escalating exactly when $P(s{=}0,l{=}1\mid x)-P(s{=}1,l{=}0\mid x)>\lambda$.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig1_cascade_asrun.png}
+\caption{The cascade as run. The small model answers; a probe on its hidden states scores the answer, and
+the query is re-answered by the large model when the score exceeds the threshold $t$.}
+\label{fig:cascade}
+\end{figure}
+
+\subsection{Models, Prompt, and Grading}
+The main pair is Qwen2.5-0.5B-Instruct$\to$Qwen2.5-7B-Instruct \cite{yang2024qwen25}. A 1.5B small model was
+planned, but a pilot gate on headroom (the large model had to fix at least 10\% of source questions and beat
+the small model by 10 points) failed for it on PopQA, and the pre-specified fallback to the 0.5B model
+passed. Llama-3.2-1B-Instruct$\to$Llama-3.1-8B-Instruct \cite{grattafiori2024llama3,meta2024llama32} and the
+mixed-family Qwen2.5-0.5B$\to$Llama-3.1-8B are replications. Both models of a pair use their own chat
+template, the same five hand-written few-shot exemplars, greedy decoding and at most 32 new tokens.
+
+Answers are graded offline against the gold aliases: an exact match, or the alias appearing as a whole-word
+span with at most five extra words, no negation or alternative marker, and no list. A stratified audit of
+896 answers gave 96.1\% agreement between the grader and the audit labels (Wilson 95\% interval
+92.6--98.0\%). SciQ alone reached 82.8\%, below the 90\% line fixed in advance, so SciQ is reported as an
+exploratory target only. As a second grader, Llama-3.1-8B-Instruct judged every answer (97.6\% agreement
+with the audit labels; 88.8\% on SciQ, which therefore stays exploratory).
+
+\subsection{Hidden-State Features and Probes}
+After generation, one teacher-forced pass of the small model over prompt and answer stores its hidden states
+at seven of its 24 layers, $\{4,7,11,14,17,21,24\}$, with three poolings: the last prompt token (a state
+available before any answer is generated), the last answer token, and the mean over answer tokens. The same
+pass stores the mean and minimum token log-probability of the answer. Two L2-regularised logistic probes are
+trained per layer and pooling on standardised features $\mathbf{z}$:
+\begin{itemize}
+\item a \emph{correctness probe} for $P(s=1\mid\mathbf{z})$, with escalation score $v=1-\hat P(s=1)$;
+\item a \emph{benefit probe} over the four joint outcomes $(s,l)$, with escalation score
+$v=\hat p_{01}-\hat p_{10}\approx\mathbb{E}[l-s\mid\mathbf{z}]$, the expected gain from escalating.
+\end{itemize}
+The L2 strength is chosen by probe-validation log-loss and the reported configuration by probe-validation
+AUROC for each probe's own positive class. The baselines are the mean and minimum answer log-probability,
+semantic entropy over five sampled answers \cite{farquhar2024semantic}, a one-hidden-layer MLP probe, random
+routing, the two trivial policies (never or always escalate) and the oracle router.
+
+\subsection{Shift Construction}
+For a source $P_S$ and a target $P_T$ the test distribution at severity $\alpha$ is the mixture
+$P_\alpha=(1-\alpha)P_S+\alpha P_T$, $\alpha\in\{0,0.1,\dots,1\}$, drawn as nested prefixes of fixed
+permutations so that neighbouring severities share queries. \emph{Family~A} (domain shift) has TriviaQA
+\cite{joshi2017triviaqa} as source and NQ-Open \cite{lee2019latent,kwiatkowski2019nq} and HotpotQA
+\cite{yang2018hotpotqa} as targets (SciQ \cite{welbl2017sciq} exploratory), with mixtures of 3,000 queries.
+\emph{Family~B} (popularity shift) has the 40\% most popular PopQA \cite{mallen2023popqa} entities as source
+and three less popular bands T1\,$>$\,T2\,$>$\,T3 as targets, with mixtures of 1,200 queries, each run as
+drawn and with the source mix of question types imposed (relation-stratified). Five mixture seeds are used.
+A domain classifier on the probe features measures how separable each mixture is from the source. Questions
+are de-duplicated within and across datasets; an audit of the retained questions finds only 2
+near-duplicates (token overlap $\ge0.9$) between TriviaQA and the 15,000 Family~A target questions, and no
+PopQA subject entity shared between the source band and any target band.
+
+\subsection{Metrics}
+\begin{itemize}
+\item \emph{Routing curve} $A(r)$: the accuracy when escalating the top-$r$ fraction by score, the
+threshold-free description of a router and a two-model generalisation of the risk--coverage curve of
+selective classification \cite{geifman2017selective}.
+\item \emph{Normalised routing quality} (NRQ): the area between the routing curve and random routing,
+divided by the area between the oracle and random routing (0 = random, 1 = oracle).
+\item \emph{Frontier deformation area} (FDA): the area between the source and the shifted routing curve.
+\item \emph{Threshold transfer regret}, $\TTR(\alpha)=\hat U^{\max}(\alpha)-U(t_S;P_\alpha)$: the utility
+lost by keeping the source threshold $t_S$ instead of the best threshold on the same queries. Its held-out
+counterpart AG re-tunes the threshold on half of the queries and evaluates it on the other half.
+\item \emph{Safe routing envelope} (SRE): the severities and prices at which the 95\% lower bound of
+$U(t_S)-U^{\triv}$ is above zero.
+\end{itemize}
+
+\emph{Loss decomposition.} Let $U^{\triv}$ be the utility of the better trivial policy, $H$ the headroom
+between the oracle router and $U^{\triv}$, and $\eta=(\hat U^{\max}-U^{\triv})/H$ the share of that headroom
+the probe captures. The deployed loss $L(\alpha)=U(t_S;P_0)-U(t_S;P_\alpha)$ splits exactly into
+\begin{equation}
+L=\underbrace{\Delta U^{\triv}}_{\text{capability}}+\underbrace{\Delta H\,\bar\eta}_{\text{headroom}}
++\underbrace{\bar H\,\Delta\eta}_{\text{efficiency}}+\underbrace{\Delta\TTR}_{\text{transport}},
+\label{eq:decomposition}
+\end{equation}
+where $\Delta$ denotes the source value minus the shifted value (the shifted minus the source value for
+TTR) and bars denote the mean of the two, so that the headroom and efficiency terms are the Shapley split
+\cite{shapley1953value} of the change in $\eta H$.
+
+\subsection{Recalibration}
+For RQ3 an adaptation sample (1,000 queries in Family~A, 500 in Family~B) is drawn from the source
+calibration split and the target label pool in the mixture proportions. Seven arms use it: R0 keeps the
+source threshold; R1 preserves the source escalation rate on unlabelled traffic; R2 re-tunes on the
+calibration split with density-ratio weights \cite{tibshirani2019covariate}; R3 re-tunes on $k$ labelled
+queries, alone or pooled with the calibration split; R4 fits an isotonic map from score to benefit
+\cite{guo2017calibration}; R5 refits the probe; and R6 applies conformal risk control
+\cite{angelopoulos2024crc} to the missed-fix rate. Recovery is the fraction of the transport loss an arm wins
+back.
+
+In deployment, recalibration must also decide \emph{when} to pay for labels. Prequential streams of 7,000
+(Family~A) or 3,000 (Family~B) queries with abrupt, gradual and recurring shifts compare a fixed schedule
+(labels every 500 or 1,000 queries) with drift-triggered recalibration, using a Kolmogorov--Smirnov (KS)
+test and CUSUM on the score stream \cite{rabanser2019failing,page1954cusum}, and with an outcome-aware
+monitor that runs CUSUM statistics on a sparse labelled sample. All detectors are calibrated to at most one
+false alarm per 10,000 queries on source-only streams.
+
+\subsection{Protocol}
+Every probe, layer, pooling, L2 strength and threshold is chosen on source probe-training, probe-validation
+or calibration data by rules fixed in advance; no test or target outcome informs any choice. Unless stated
+otherwise, reported values are means over the five mixture seeds at $\lambda=0.2$; Table~\ref{tab:capability}
+uses the full test pools. Uncertainty is assessed with 1,000 stratified bootstrap resamples
+\cite{efron1993bootstrap}, which also define the SRE, and with the spread over seeds. All analysis runs
+offline on the stored generations (3.1 GPU-hours for the main pair), and every table and figure regenerates
+from the committed outputs.
+
+\section{Results}\label{sec:results}
+
+\subsection{Capability and Headroom}
+\begin{table}[!t]
+\caption{Test-Pool Outcomes of the Main Pair}
+\label{tab:capability}
+\centering
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Pool & $a_s$ & $a_L$ & Gap & $p_{01}$ & $p_{10}$\\
+\midrule
+TriviaQA (source A) & 0.153 & 0.541 & 0.388 & 0.406 & 0.018\\
+NQ-Open & 0.053 & 0.193 & 0.140 & 0.155 & 0.015\\
+HotpotQA & 0.083 & 0.170 & 0.087 & 0.112 & 0.026\\
+PopQA source (source B) & 0.096 & 0.240 & 0.145 & 0.159 & 0.014\\
+PopQA T1 & 0.051 & 0.094 & 0.043 & 0.055 & 0.012\\
+PopQA T2 & 0.069 & 0.084 & 0.015 & 0.041 & 0.026\\
+PopQA T3 & 0.156 & 0.158 & 0.002 & 0.057 & 0.055\\
+\bottomrule
+\end{tabular}\\[3pt]
+\parbox{\columnwidth}{\footnotesize $a_s$, $a_L$: accuracy of the small and the large model;
+$p_{01}$: share of questions that escalation fixes (small wrong, large right); $p_{10}$: share it breaks.}
+\end{table}
+
+The large model's advantage collapses under both kinds of shift (Table~\ref{tab:capability}): on harder
+question types (NQ-Open, HotpotQA) because both models do worse, and on obscure entities because facts about
+rarely viewed entities are rare in any model's training text. The higher small-model accuracy on T3 comes
+from its mix of question types (many ``what sport'' and ``what country'' questions that a small model
+guesses correctly), which the relation-stratified control removes.
+
+\subsection{A Good Error Detector Is Not a Good Router}
+\begin{table}[!t]
+\caption{Routers on the Source Mixtures ($\alpha=0$)}
+\label{tab:routers}
+\centering
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{AUROC (TriviaQA)} & \multicolumn{2}{c}{NRQ}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Router & Small wrong & Esc.\ helps & TriviaQA & PopQA\\
+\midrule
+Benefit probe & 0.58 & \textbf{0.68} & \textbf{0.34} & \textbf{0.47}\\
+Correctness probe & \textbf{0.85} & 0.48 & $-0.03$ & $-0.21$\\
+Mean log-probability & 0.79 & 0.50 & 0.02 & $-0.12$\\
+Semantic entropy & 0.77 & 0.52 & 0.04 & 0.00\\
+MLP benefit probe & 0.59 & 0.66 & 0.31 & 0.44\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The hidden-state correctness probe is the best detector of the small model's errors, better than output
+log-probabilities and semantic entropy, yet it routes no better than random (Table~\ref{tab:routers}). Most
+of the small model's errors are questions the large model also fails (44\% of TriviaQA and 75\% of PopQA
+questions, against 41\% and 16\% that escalation fixes), so an error detector concentrates escalations where
+they gain nothing. The benefit probe learns the joint outcome and is the only kind of router with clearly
+positive routing quality; on PopQA the benefit probes are also the only routers whose tuned threshold beats
+both trivial policies. A non-linear MLP version does not improve on the linear one.
+
+\subsection{RQ1: The Routing Curve Under Shift}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{res_fig3_routing_curves.pdf}
+\caption{Routing curves of the benefit and correctness probes on the source mixture ($\alpha=0$, dashed) and
+on the pure target ($\alpha=1$, solid), with the oracle and random routing at $\alpha=1$ (mixture seed 0).}
+\label{fig:curves}
+\end{figure*}
+
+At full domain shift the benefit probe's routing curve lies below the source curve at every escalation rate
+(Fig.~\ref{fig:curves}), by 0.26 accuracy on average (FDA 0.257 on NQ-Open and 0.258 on HotpotQA; range over
+seeds 0.249--0.269), and by 0.12 on the first two popularity bands. Most of the drop is a vertical shift of
+the whole curve, as both models get worse; the rest is a flattening of the probe's ordering, with NRQ falling
+from 0.34 to 0.19 (NQ-Open) and 0.12 (HotpotQA), and from 0.47 to 0.22--0.29 on the popularity bands. The
+probe's ``escalation helps'' AUROC falls from 0.68 to 0.56--0.61 under domain shift and from 0.75 to
+0.56--0.61 under popularity shift.
+
+\subsection{RQ2: Where the Loss Comes From}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{res_fig6_decomposition.pdf}
+\caption{Decomposition (\ref{eq:decomposition}) of the deployed loss at full shift for the benefit probe
+($\lambda=0.2$, mean of five seeds; rel.-strat.: relation-stratified; SciQ is exploratory).}
+\label{fig:decomposition}
+\end{figure*}
+
+\begin{table}[!t]
+\caption{Decomposition of the Deployed Loss at Full Shift}
+\label{tab:decomposition}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Target ($\alpha=1$) & $L$ & Capability & Headroom & Efficiency & Transport\\
+\midrule
+NQ-Open & 0.335 & 0.289 & 0.001 & 0.007 & 0.037\\
+HotpotQA & 0.357 & 0.256 & 0.002 & 0.009 & 0.089\\
+PopQA T1$^\ast$ & 0.112 & 0.049 & 0.013 & 0.020 & 0.030\\
+PopQA T2$^\ast$ & 0.119 & 0.052 & 0.014 & 0.020 & 0.033\\
+PopQA T3$^\ast$ & 0.090 & 0.013 & 0.014 & 0.020 & 0.043\\
+\bottomrule
+\end{tabular}\\[3pt]
+\parbox{\columnwidth}{\footnotesize Benefit probe, $\lambda=0.2$, mean of five seeds.
+$^\ast$Relation-stratified.}
+\end{table}
+
+\begin{table}[!t]
+\caption{Domain-Shift Decomposition Across Escalation Prices}
+\label{tab:lambda}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}ccccccccc@{}}
+\toprule
+& & \multicolumn{3}{c}{NQ-Open} & \multicolumn{3}{c}{HotpotQA}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+$\lambda$ & $r_S$ & $L$ & Cap. & Trans. & $L$ & Cap. & Trans.\\
+\midrule
+0.05 & 0.99 & 0.350 & 99\% & 0\% & 0.371 & 100\% & 0\%\\
+0.1 & 0.97 & 0.349 & 100\% & 2\% & 0.370 & 96\% & 6\%\\
+0.2 & 0.90 & 0.335 & 87\% & 11\% & 0.357 & 72\% & 25\%\\
+0.3 & 0.74 & 0.292 & 65\% & 23\% & 0.303 & 52\% & 37\%\\
+0.5 & 0.29 & 0.165 & 63\% & 24\% & 0.135 & 52\% & 31\%\\
+\bottomrule
+\end{tabular}\\[3pt]
+\parbox{\columnwidth}{\footnotesize Benefit probe, $\alpha=1$, mean of five seeds. $r_S$: share of source
+traffic the frozen threshold escalates; Cap., Trans.: capability and transport shares of $L$.}
+\end{table}
+
+On domain shift 72--87\% of the loss is capability (Fig.~\ref{fig:decomposition},
+Table~\ref{tab:decomposition}): at $\lambda=0.2$ ``always escalate'' is worth 0.341 on TriviaQA but $-0.007$
+on NQ-Open, and no router can make the models know more. The largest term a router can recover is
+\emph{transport}: the source threshold escalates about 90\% of queries, which was right on TriviaQA, and keeps
+doing so on targets where escalation no longer pays (the precision of escalation falls from 0.43 to 0.17 and
+0.12). The split depends on the price of escalation (Table~\ref{tab:lambda}). At $\lambda\le0.1$ the source
+threshold escalates 97--99\% of queries and the loss is almost entirely capability; at $\lambda=0.3$--0.5,
+where escalation is selective, transport grows to 23--37\% of the domain-shift loss and capability falls to
+52--65\%. The more a cascade economises at the source, the more of its loss under shift sits in the
+threshold. Under popularity shift, once the relation mix is controlled, the loss spreads across all four
+terms.
+
+The size of the domain-shift transport term depends on the grader: the LLM judge credits the large model's
+coarser answers, so the large model loses less of its advantage and transport falls from 0.037 to 0.009 on
+NQ-Open and from 0.089 to 0.042 on HotpotQA. The audit labels lie between the two graders, and the
+qualitative pattern (capability largest, transport the largest recoverable term) holds under both. Threshold
+transfer regret is real rather than small-sample optimism: the held-out AG matches it (0.092 against 0.093
+on HotpotQA). It also grows while ranking metrics stay flat: up to $\alpha=0.4$ the ``helps'' AUROC changes
+by at most 0.025 while TTR rises from 0.004 to 0.011--0.017. The benefit probe's calibration error predicts
+its excess TTR closely (Spearman $\rho=0.88$); the correctness probe's does not ($\rho=0.04$). The frozen
+cascade stays significantly above both trivial policies up to $\alpha=0.6$--0.7 on domain shift and only up
+to 0.2--0.3 on popularity shift.
+
+\subsection{RQ3: Recovering the Loss}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{res_fig8_recovery.pdf}
+\caption{Recovery of the transport loss by recalibration arm at moderate ($\alpha=0.6$, top) and full
+($\alpha=1$, bottom) shift, benefit probe. R0--R4: five seeds $\times$ 20 label draws; R5: seed 0, five
+draws. The grey line marks 90\% recovery.}
+\label{fig:recovery}
+\end{figure*}
+
+Fig.~\ref{fig:recovery} compares the recalibration arms.
+\begin{itemize}
+\item \emph{Threshold re-tuning on target labels is the efficient repair.} At full shift it recovers
+67--88\% of the transport loss with 10 labels and reaches 90\% at 25--250 labels; on HotpotQA 100 labels
+take the cascade from $-0.009$ (worse than doing nothing) to 0.081, within 0.004 of the best threshold.
+Across the five seeds, recovery at 100 labels lies between 0.80 and 0.99.
+\item \emph{Pooling with source data} stabilises re-tuning at moderate shift but caps recovery at full shift
+(40--90\%), because it optimises for a half-shifted distribution. The isotonic map (R4) coincides with
+pooled re-tuning.
+\item \emph{Label-free arms do not work.} Holding the source escalation rate fixed is no better than
+freezing, and usually worse, at every severity from 0.5 upwards; importance weighting recovers at most 14\%
+at full shift.
+\item \emph{Refitting the probe} pays off only at moderate shift with about 500 labels (recovery 0.86--1.07
+at $\alpha=0.6$) and never reaches 90\% at full shift.
+\item \emph{Conformal risk control} keeps the average missed-fix rate at its target (exceeded by at most
+0.004 in three settings), but it protects the source's high escalation recall, so it recovers utility only
+where the shift makes fixable errors rare (89--100\% on the popularity bands with 250--500 labels, none on
+domain shift).
+\end{itemize}
+
+\subsection{RQ3 in Deployment}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{res_fig9_stream_regret.pdf}
+\caption{Cumulative regret on streams for the frozen threshold, scheduled recalibration and drift-triggered
+recalibration (mean of 20 stream orders, threshold re-tuning on the requested labels).}
+\label{fig:streams}
+\end{figure*}
+
+\begin{table}[!t]
+\caption{Stream Regret and Labels Requested}
+\label{tab:streams}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Stream & Frozen & Scheduled & Score-triggered & Hybrid\\
+\midrule
+Domain, abrupt & 272 & 45 (600) & \textbf{41} (190) & 40 (578)\\
+Domain, gradual & 159 & 40 (600) & 51 (285) & \textbf{38} (668)\\
+Popularity, abrupt & 82 & \textbf{10} (200) & 54 (73) & 43 (251)\\
+Popularity, gradual & 69 & \textbf{17} (200) & 57 (55) & 44 (237)\\
+\bottomrule
+\end{tabular}\\[3pt]
+\parbox{\columnwidth}{\footnotesize Cumulative regret (labels requested per stream), mean over 20 orders and
+the confirmatory targets. Abrupt streams switch to $\alpha=1$. Scheduled: 100 labels every 1,000 queries;
+hybrid: score detectors plus one labelled query in 20.}
+\end{table}
+
+On domain shift, score-triggered recalibration matches a fixed schedule with a third of the labels
+(Fig.~\ref{fig:streams}, Table~\ref{tab:streams}): its detectors fire within about 120 queries of an abrupt
+change. On popularity shift they detect only 40--65\% of the shifts, because the probe's scores barely move
+(KS statistic 0.06--0.07, against 0.21 on domain shift) while the large model's success on the escalated
+queries collapses. Monitoring a sparse labelled sample of outcomes as well raises detection to 92--95\%, but
+the outcome signal is noisy and slow, so a small fixed label schedule remains the safest choice there.
+
+\subsection{Replication Across Model Pairs}
+\begin{table}[!t]
+\caption{Replication on Three Model Pairs}
+\label{tab:replication}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+& Qwen & Llama & Qwen$\to$\\
+& 0.5B$\to$7B & 1B$\to$8B & Llama 8B\\
+\midrule
+Source NRQ$^{a}$ & 0.34\,/\,$-0.03$ & 0.38\,/\,0.30 & 0.33\,/\,0.15\\
+Capability share$^{b}$ & 72--87\% & 80--87\% & 82--100\%\\
+Transport$^{c}$ & 0.037\,/\,0.089 & 0.040\,/\,0.082 & 0.015\,/\,0.087\\
+90\% recovery$^{d}$ & 5 of 5 & 3 of 5 & 4 of 5\\
+\bottomrule
+\end{tabular}\\[3pt]
+\parbox{\columnwidth}{\footnotesize $\lambda=0.2$, mean of five seeds. $^{a}$Benefit\,/\,correctness probe,
+TriviaQA. $^{b}$Of the domain-shift loss. $^{c}$NQ-Open\,/\,HotpotQA. $^{d}$Targets on which threshold
+re-tuning recovers 90\% of the transport loss with 25--250 target labels at $\alpha=1$.}
+\end{table}
+
+The benefit probe is the best router in every pair, capability dominates the domain-shift loss, transport is
+the largest recoverable term, and threshold re-tuning on a few labels is the efficient repair
+(Table~\ref{tab:replication}). Where the pairs differ, the joint-outcome mechanism explains it: the stronger
+Llama-1B fails fewer questions together with its large model (28\% of TriviaQA, against 44\%), so its
+correctness probe routes reasonably there, and the gap between the two probe targets grows with the share
+of questions both models fail. In the mixed-family cascade, a probe reading Qwen's hidden states predicts
+when Llama-8B will fix Qwen's errors almost as well as it does for Qwen-7B (validation AUROC 0.65--0.69
+against 0.67--0.73).
+
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Why the Benefit Target Matters}
+Escalation changes the utility by $l-s-\lambda$; the benefit probe estimates $\mathbb{E}[l-s]$ directly,
+while the correctness probe estimates $1-\mathbb{E}[s]$ and ignores the large model. Whenever many errors are
+shared by both models, as for a weak small model or obscure questions, the two diverge, and only the benefit
+probe tracks the quantity the decision depends on. Its rule, ``escalate if the expected benefit exceeds
+$\lambda$'', also makes its failure mode diagnosable: its calibration error predicts its transport loss.
+
+\subsection{Why the Threshold, Not the Probe, Needs Maintaining}
+After shift the probe still orders queries better than random; what breaks is the economics the threshold
+was fitted to. On the source, escalating almost everything paid; on the targets it does not. Locating the new
+break-even point is a one-dimensional search that a few dozen labels solve, whereas refitting a probe on a
+few hundred labels changes its ordering little and, at full shift, recovers less. The threshold's share of
+the loss also grows with the price of escalation, so the more selective the cascade, the more this
+maintenance is worth.
+
+\subsection{Why Monitoring Scores Is Not Enough}
+A label-free detector can only see changes in the scores. Domain shift moves them; popularity shift changes
+the large model's success rate on the escalated queries without moving them. Outcome monitoring sees this but
+needs many labelled queries to separate a shift of a few hundredths in the mean gain from noise.
+
+\subsection{Limitations}
+All results come from closed-book short-answer question answering and three model pairs from two families.
+The rule-based grader under-credits correct paraphrases (false-negative rate 5.4\% overall, higher for
+SciQ), while an LLM judge over-credits coarser answers; the audit labels lie between them. Exact-match
+grading changes TTR by at most 0.003, but judge grading halves the domain-shift transport loss, so its size
+is known only to within that range. The decomposition is an accounting of the loss, not a causal
+identification. The drift detectors raised 1.1--2 false alarms per 10,000 queries on test traffic, slightly
+above their calibrated budget.
+
+\section{Conclusion}\label{sec:conclusion}
+
+A hidden-state cascade calibrated on one query distribution loses most of its value under shift, and most of
+that loss is the large model's own advantage disappearing, which no router can repair. Of what a router can
+repair, the largest part is the threshold, not the probe, and that part grows as escalation becomes more
+selective. Three practical rules follow. Evaluate a cascade by its routing curve and deployed utility, not
+by its probe's AUROC, which can stay flat while the utility falls. Train the probe on the joint outcome of
+both models: the expected benefit of escalating, not the small model's correctness. And treat the threshold
+as the component to maintain: monitor the score stream and a small sample of outcomes, keep a small
+scheduled label budget for shifts the scores do not reveal, and re-tune the threshold on a few dozen to a
+few hundred target labels when either signal fires.
+
+Future work includes a larger audit or a stricter judge to narrow the grading range and return SciQ to the
+confirmatory set; other tasks and long-form answers, where correctness and escalation costs vary more;
+faster outcome monitoring that uses the probe's predicted benefit as a control variate; and larger small
+models, where the router-controlled terms should make up more of the loss.
+
+\appendix[Status of the Hypotheses]
+
+Table~\ref{tab:hypotheses} lists the six hypotheses fixed before the analysis and their status.
+
+\begin{table}[!h]
+\caption{Status of the Pre-Specified Hypotheses}
+\label{tab:hypotheses}
+\centering
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{2.3cm}@{}}
+\toprule
+Hypothesis & Status\\
+\midrule
+H1: popularity shift $\to$ capability and headroom; domain shift $\to$ routing efficiency and transport &
+Not supported (reversed in part)\\
+H2: AUROC under-predicts the loss; TTR grows where the AUROC change is not significant & Supported\\
+H3: middle-layer, answer-mean probes lose less; post-generation states transport better than the prompt
+state & Partly supported\\
+H4: the benefit probe has lower TTR than the correctness probe & Supported\\
+H5: label-free arms recover much of TTR; re-tuning reaches 90\% at $k\le100$; probe refitting needs far
+more labels & Partly supported\\
+H6: drift-triggered recalibration matches scheduled recalibration with fewer labels & Supported on domain
+shift only\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{IEEEtran}
+\bibliography{final_report}
+
+\end{document}

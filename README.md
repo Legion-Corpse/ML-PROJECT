@@ -4,7 +4,7 @@ Frontier deformation, threshold transfer regret, and drift-triggered recalibrati
 
 Sankalp Arya · Aditya Chetan Thakar · Abhyuday Gupta · Shaurya Jain
 
-**Read first:** [`docs/final_report.md`](docs/final_report.md) ([PDF](docs/final_report.pdf)) · full results in [`docs/results_document.md`](docs/results_document.md) · slides in [`docs/presentation.pdf`](docs/presentation.pdf)
+**Read first:** the final report, [`docs/final_report.pdf`](docs/final_report.pdf) (IEEE conference format; LaTeX source [`docs/final_report.tex`](docs/final_report.tex), Markdown copy [`docs/final_report.md`](docs/final_report.md)) · full results in [`docs/results_document.md`](docs/results_document.md)
 
 ## Overview
 
@@ -26,7 +26,7 @@ The threshold is calibrated on a source query distribution. The project measures
 
 - **A good error detector is not a good router.** The hidden-state correctness probe detects the small model's errors best (AUROC 0.85) but routes no better than random (NRQ −0.03); a probe trained on the *joint* outcome of both models routes well (NRQ 0.34 TriviaQA, 0.47 PopQA).
 - **Routing curves drop while AUROC stays flat.** Full domain shift lowers the routing curve by about 0.25 accuracy at every escalation rate; up to α = 0.4 the probe's AUROC moves by at most 0.025 while threshold regret triples.
-- **Where the loss goes.** An exact four-term identity attributes 70–85% of the domain-shift loss to capability (λ = 0.2). The largest recoverable term is the transported threshold, and its share grows to 23–37% as escalation becomes more selective (λ = 0.3–0.5).
+- **Where the loss goes.** An exact four-term identity attributes 72–87% of the domain-shift loss to capability (λ = 0.2, mean of five seeds). The largest recoverable term is the transported threshold, and its share grows to 23–37% as escalation becomes more selective (λ = 0.3–0.5).
 - **A few labels repair the threshold.** Re-tuning on 25–250 target labels recovers 90% of the recoverable loss; label-free fixes do not, and refitting the probe helps only at moderate shift.
 - **When to pay for labels.** Score-triggered recalibration matches a fixed schedule with a third of the labels on domain shift, but popularity shift barely moves the scores; outcome-aware monitoring and a small scheduled label budget cover that case.
 
@@ -51,7 +51,14 @@ pytest                       # offline; the generation tests run when torch and 
 ```bash
 pip install -e ".[report]"
 python scripts/make_result_figures.py --analysis results --results results --out docs/figures
+python scripts/make_result_figures.py --analysis results --results results --out docs/figures --paper
 python scripts/summary_tables.py --results results
+```
+
+**The final report** (needs a TeX distribution with the IEEEtran class, e.g. TeX Live with `texlive-publishers`):
+
+```bash
+cd docs && latexmk -pdf final_report.tex && cd .. && python scripts/report_md.py
 ```
 
 **The question table and the graded outcomes from the public datasets** (the rebuilt table has the same 57,794 questions and splits as the generation run, and the graded outcomes reproduce the capability table exactly):
@@ -110,8 +117,8 @@ scripts/
   judge_eval.py          judge vs audit labels; judge-graded outcome table
   summary_tables.py      TTR predictors and the decomposition across prices
   make_result_figures.py figures for the results document
-  build_docx.py          Markdown -> .docx (then PDF via LibreOffice)
-  build_slides.py        the presentation
+  build_docx.py          Markdown -> .docx (then PDF via LibreOffice) for the methodology and results documents
+  report_md.py           Markdown copy of the final report from its LaTeX build
 notebooks/
   kaggle_pilot.ipynb            the pilot run on Kaggle (2xT4)
   kaggle_pilot_fallback.ipynb   the same pilot with the Qwen2.5-0.5B fallback
@@ -121,9 +128,8 @@ tests/                   pytest suite (no GPU or downloads needed)
 results/                 analysis outputs behind every table and figure (llama/, mixed/: other pairs; judge/: judge grading)
 data/                    judge_items.csv.gz: every answer of both models
 docs/
-  final_report.{md,docx,pdf}          Final report
+  final_report.{tex,bib,pdf,md}      Final report (IEEE conference format; .md is a generated copy)
   results_document.{md,docx,pdf}      Results, discussion and inference
-  presentation.{pptx,pdf}             Slides
   methodology_document.{md,docx,pdf}  Submitted methodology (authoritative spec)
   literature_review.pdf               Literature survey (15 papers) and research gap
   literature_review_addendum.md       Corrections, related work, revised D.2 text
@@ -132,5 +138,5 @@ docs/
   METHODOLOGY.md                      Earlier working spec (superseded where they differ)
   PROJECT_PLAN.md                     Original scope, compute plan and phases
   pilot_audit_labels.csv, final_audit_sheet.csv, final_audit_labels.csv   Grader audit
-  figures/                            Architecture and result figures
+  figures/                            Architecture and result figures (paper/: vector versions used in the final report)
 ```
