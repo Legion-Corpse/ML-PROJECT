@@ -75,7 +75,7 @@ nav { margin-top: 20px; border-bottom: 1px solid var(--rule); }
 .tabs button[aria-selected="true"] { color: var(--ink); font-weight: 650; border-bottom-color: var(--ink); }
 .tabs .n { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; font-weight: 400; }
 .tabs .short { display: none; }
-main { padding: 28px 0 8px; min-height: 60vh; }
+main { padding: 28px 0 56px; min-height: 60vh; }
 .state { padding: 24px; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); max-width: 720px; }
 .state.error { border-color: var(--bad); }
 .state h2 { font-size: 18px; margin: 0 0 6px; }
@@ -206,8 +206,6 @@ table.cmp td.win { font-weight: 700; }
 #tip .row b { font-variant-numeric: tabular-nums; min-width: 48px; }
 #tip .row span { color: var(--ink2); }
 
-footer { color: var(--muted); font-size: 14px; padding: 20px 0 36px; border-top: 1px solid var(--rule); margin-top: 28px; }
-kbd { font: inherit; font-size: 13px; border: 1px solid var(--edge); border-radius: 4px; padding: 0 5px; color: var(--ink2); }
 
 /* three layout states: wide (two columns), medium (one column, readouts in a row), narrow (phone) */
 @media (max-width: 1080px) {
@@ -483,11 +481,6 @@ kbd { font: inherit; font-size: 13px; border: 1px solid var(--edge); border-radi
 </section>
 </main>
 
-<footer>
-  Every number is computed from the committed analysis outputs in <code>results/</code> by <code>scripts/build_simulator.py</code>.
-  Main pair Qwen2.5-0.5B → Qwen2.5-7B; price λ = 0.2 unless stated. Keys: <kbd>1</kbd> to <kbd>5</kbd> switch views,
-  <kbd>P</kbd> plays or pauses the animation on views 2 and 5.
-</footer>
 </div>
 <div id="tip" aria-hidden="true"></div>
 
