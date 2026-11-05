@@ -1,4 +1,4 @@
-"""Run manifest: everything needed to reproduce a generation run (METHODOLOGY A, B.1)."""
+"""Run manifest: everything needed to reproduce a generation run."""
 
 from __future__ import annotations
 

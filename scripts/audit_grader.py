@@ -1,11 +1,6 @@
-"""Estimate grader error rates from the labelled stratified audit sheet.
+"""Weighted grader error rates from the labelled audit sheet.
 
     python scripts/audit_grader.py --labels docs/final_audit_labels.csv
-
-Rows are weighted by stratum_size / n_sampled. Intervals are Wilson intervals at the Kish effective sample size,
-an approximation. Reported: precision of the flagged acceptances, false-positive rate among unflagged accepted
-answers, false-negative rate among rejected answers (the grader's under-crediting), and accuracy by the grader
-against the labels. Strata are dataset x model x {flagged, unflagged}.
 """
 
 from __future__ import annotations

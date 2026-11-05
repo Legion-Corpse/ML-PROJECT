@@ -1,9 +1,4 @@
-"""LLM-judge grading: does a short answer give the same answer as one of the references?
-
-The judge reads the question, the reference answers and the proposed answer and is asked to reply YES or
-NO. Its verdict is the probability of YES against NO for the first reply token, from one forward pass
-(no sampling), so it is deterministic and cheap.
-"""
+"""LLM judge: P(YES) / (P(YES) + P(NO)) for the first reply token, from one deterministic forward pass."""
 
 from __future__ import annotations
 

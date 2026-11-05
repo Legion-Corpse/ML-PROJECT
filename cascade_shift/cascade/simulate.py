@@ -1,10 +1,6 @@
-"""Offline cascade simulation (METHODOLOGY §1, §4.1).
+"""Offline cascade simulation.
 
-Inputs everywhere are per-query arrays over one evaluation set:
-  s  small-model correctness in {0, 1}
-  l  large-model correctness in {0, 1}
-  v  escalation score (higher = escalate); the policy pi_t escalates iff v > t
-"""
+Inputs are per-query arrays: s and l (small and large model correct, 0/1) and v (escalation score; escalate if v > t)."""
 
 from __future__ import annotations
 

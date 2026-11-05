@@ -1,4 +1,4 @@
-"""Batched greedy generation (METHODOLOGY §8)."""
+"""Batched greedy generation."""
 
 from __future__ import annotations
 

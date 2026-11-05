@@ -1,9 +1,6 @@
-"""LLM-judge verdicts for graded answers (GPU; sharded and resumable).
+"""LLM-judge verdicts for every answer (GPU; sharded and resumable).
 
     python scripts/judge_answers.py --items data/judge_items.csv.gz --root runs/ext
-
-`items` has one row per (question, model): qid, role, question, golds (" | "-joined), pred. Writes
-judge/<model-name>/shard_*.parquet with the judge's probability that the answer is correct.
 """
 
 from __future__ import annotations

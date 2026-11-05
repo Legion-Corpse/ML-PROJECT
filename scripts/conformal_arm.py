@@ -1,11 +1,6 @@
-"""Recalibration arm R6: conformal risk control of the missed-fix rate (methodology C.9, stretch goal).
+"""Recalibration arm R6: conformal risk control, on the same label draws as recalibration.py.
 
     python scripts/conformal_arm.py --analysis runs/analysis --out results
-
-Uses the same adaptation samples and label draws as recalibration.py (benefit probe, headline lambda).
-The target rate eps is the source threshold's missed-fix rate on the calibration split, so R6 carries the
-source cascade's guarantee ("no more fixable errors left unescalated than at the source") to the shifted
-traffic, using only the k labelled queries. Writes `crc.csv`.
 """
 
 from __future__ import annotations

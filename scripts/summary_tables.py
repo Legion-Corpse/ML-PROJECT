@@ -1,14 +1,6 @@
-"""Summary tables computed from the committed analysis outputs (no generation runs needed).
+"""TTR predictors and the loss decomposition at every price, from the committed results.
 
     python scripts/summary_tables.py --results results
-
-1. `ttr_predictors.csv`: what predicts threshold transfer regret. Spearman correlation between the excess
-   TTR, TTR(alpha) - TTR(0), and three label-free or probe-level diagnostics: the probe's calibration error
-   (ECE), the drop in its "escalation helps" AUROC and the KS shift of its scores. Drawn mixtures of the
-   confirmatory targets, alpha = 0.1-1, mean over the five mixture seeds (n = 50 points per router).
-2. `decomposition_by_lambda.csv`: the loss decomposition at full shift for every price lambda (benefit probe,
-   mean of five seeds; Family A drawn, Family B relation-stratified), with the source escalation rate and the
-   share of the loss in each term.
 """
 
 from __future__ import annotations

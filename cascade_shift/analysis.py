@@ -1,8 +1,4 @@
-"""Shared selectors for the two shift families (methodology B.2, D.1).
-
-Family A: TriviaQA source, NQ-Open / HotpotQA targets (SciQ exploratory).
-Family B: PopQA source band, popularity bands T1 > T2 > T3 as targets.
-"""
+"""Shared selectors for the two shift families: A (TriviaQA to NQ-Open, HotpotQA) and B (PopQA to T1-T3)."""
 
 from __future__ import annotations
 
@@ -27,8 +23,7 @@ from cascade_shift.config import (
     SPLIT_SIZES,
 )
 
-# Every grid below is the pre-registered one from config.py, re-exported for the analysis scripts.
-# adapt_n is the RQ3 adaptation sample; at alpha = 1 it is the whole target label pool.
+# pre-registered grids from config.py; adapt_n is the RQ3 adaptation sample (the whole label pool at alpha = 1)
 FAMILIES: dict[str, dict] = {
     "A": {"targets": FAMILY_A_CONFIRMATORY_TARGETS + EXPLORATORY_TARGETS, "mix_n": MIXTURE_SIZE["A"],
           "adapt_n": SPLIT_SIZES.target_label_pool},

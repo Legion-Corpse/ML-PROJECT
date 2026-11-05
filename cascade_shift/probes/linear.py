@@ -1,9 +1,4 @@
-"""Linear probes on hidden-state features (methodology C.3, D.3).
-
-Correctness probe: binary logistic regression for P(s = 1 | z); escalation score v = 1 - P(s = 1 | z).
-Benefit probe: four-class logistic regression over the joint outcome (s, l); v = p01 - p10.
-Features are standardised with probe-train statistics; C is chosen by probe-validation log-loss.
-"""
+"""Linear probes on hidden states: correctness (v = 1 - P(s = 1)) and benefit over four joint outcomes (v = p01 - p10)."""
 
 from __future__ import annotations
 
@@ -95,8 +90,7 @@ def select_C(Z_tr, y_tr, Z_val, y_val, grid=C_GRID) -> tuple[float, LogisticRegr
     """C with the lowest probe-validation log-loss (methodology D.3); returns (C, model, losses)."""
     n_classes = int(max(y_tr.max(), y_val.max())) + 1
     best, losses = None, []
-    # the grid is fitted as a regularisation path, each fit warm-started from the previous (stronger
-    # penalty) solution: the problem is convex, so this changes the run time, not the optimum
+    # warm-started regularisation path: same optimum (convex problem), shorter run time
     path = LogisticRegression(max_iter=1000, tol=1e-4, warm_start=True)
     for C in sorted(grid):
         with warnings.catch_warnings():

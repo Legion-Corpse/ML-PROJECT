@@ -1,10 +1,4 @@
-"""Load the five QA datasets into one schema.
-
-Unified columns: qid, dataset, orig_split, question, answers (list[str]), popularity, relation.
-Each dataset has a pure `convert_*` function (unit-tested on fixture rows) and a `load_*` wrapper
-that pulls rows from the Hugging Face hub. Field names follow the hub versions as of 2026; if a
-loader raises `SchemaError`, compare against the dataset card and patch the converter.
-"""
+"""Load the five QA datasets from the Hugging Face hub into one schema (qid, dataset, question, answers, ...)."""
 
 from __future__ import annotations
 

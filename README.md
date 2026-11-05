@@ -4,7 +4,7 @@ Frontier deformation, threshold transfer regret, and drift-triggered recalibrati
 
 Sankalp Arya · Aditya Chetan Thakar · Abhyuday Gupta · Shaurya Jain
 
-**Read first:** the final report, [`docs/final_report.pdf`](docs/final_report.pdf) (IEEE conference format; LaTeX source [`docs/final_report.tex`](docs/final_report.tex), Markdown copy [`docs/final_report.md`](docs/final_report.md)) · full results in [`docs/results_document.md`](docs/results_document.md) · the project explained from the basics in [`docs/project_explained.md`](docs/project_explained.md)
+**Read first:** the final report, [`docs/final_report.pdf`](docs/final_report.pdf) (IEEE conference format; LaTeX source [`docs/final_report.tex`](docs/final_report.tex)) · full results in [`docs/results_document.md`](docs/results_document.md) · the project explained from the basics in [`docs/project_explained.md`](docs/project_explained.md)
 
 **Interactive demo:** open [`demo/simulator.html`](demo/simulator.html) in any browser. It works offline and shows the cascade on real questions, the routing curve falling as the shift grows, the loss decomposition, threshold recovery against the label budget, and the live-stream policies, all computed from `results/`. The presenter script, split among the four of us, is [`docs/demo_script.md`](docs/demo_script.md).
 
@@ -60,7 +60,7 @@ python scripts/summary_tables.py --results results
 **The final report** (needs a TeX distribution with the IEEEtran class, e.g. TeX Live with `texlive-publishers`):
 
 ```bash
-cd docs && latexmk -pdf final_report.tex && cd .. && python scripts/report_md.py
+cd docs && latexmk -pdf final_report.tex
 ```
 
 **The interactive demo** (from the committed outputs; rewrites `demo/simulator.html`):
@@ -105,7 +105,6 @@ scripts/
   pilot_report.py        pilot gates G1-G3, throughput, audit sheet
   write_manifest.py      write the run manifest
   verify_run.py          integrity check of a downloaded generation run
-  resplit_questions.py   apply the PopQA source re-split to an existing questions.parquet (v1 -> v2)
   dedup_audit.py         near-duplicate and shared-entity audit of the question table
   make_final_audit.py    stratified grader-audit sheet (non-test rows)
   audit_grader.py        weighted grader error rates from the labelled audit sheet
@@ -126,7 +125,6 @@ scripts/
   summary_tables.py      TTR predictors and the decomposition across prices
   make_result_figures.py figures for the results document
   build_docx.py          Markdown -> .docx (then PDF via LibreOffice) for the methodology and results documents
-  report_md.py           Markdown copy of the final report from its LaTeX build
   build_simulator.py     the interactive demo page from the committed outputs
 notebooks/
   kaggle_pilot.ipynb            the pilot run on Kaggle (2xT4)
@@ -136,22 +134,18 @@ notebooks/
 demo/
   simulator.html         interactive demo (self-contained, opens offline)
   template.html          page template that build_simulator.py fills with the data
-  DESIGN.md              design direction and the reason for each visual choice
 tests/                   pytest suite (no GPU or downloads needed)
 results/                 analysis outputs behind every table and figure (llama/, mixed/: other pairs; judge/: judge grading)
 data/                    judge_items.csv.gz: every answer of both models
 docs/
-  final_report.{tex,bib,pdf,md}      Final report (IEEE conference format; .md is a generated copy)
+  final_report.{tex,bib,pdf}         Final report (IEEE conference format)
   project_explained.md                The project explained from the basics: motivation, findings, novelty
   demo_script.md                      Presenter script for the interactive demo, split among the team
   results_document.{md,docx,pdf}      Results, discussion and inference
   methodology_document.{md,docx,pdf}  Submitted methodology (authoritative spec)
   literature_review.pdf               Literature survey (15 papers) and research gap
-  literature_review_addendum.md       Corrections, related work, revised D.2 text
   METHODOLOGY_CHANGES.md              Deviations from the submitted methodology
   PILOT_LOG.md                        Pilot results, gate decisions and the grader audit
-  METHODOLOGY.md                      Earlier working spec (superseded where they differ)
-  PROJECT_PLAN.md                     Original scope, compute plan and phases
   pilot_audit_labels.csv, final_audit_sheet.csv, final_audit_labels.csv   Grader audit
   figures/                            Architecture and result figures (paper/: vector versions used in the final report)
 ```

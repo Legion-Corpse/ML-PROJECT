@@ -39,7 +39,7 @@ Throughput: small model 0.064 s/question (≈ 1.0 h for the full pool), large mo
 
 ### G1 grader audit (pilot 1 sheet, 250 rows)
 
-**Provenance and limits.** The `manual_correct` labels were assigned in a single pass. Each prediction was judged on whether it states a correct answer, with the gold aliases as the main reference and general knowledge for equivalences. This is not an independent audit, so the gate is provisional and the methodology's wording ("hand-labelled") is not met. Labels and notes are in [`pilot_audit_labels.csv`](pilot_audit_labels.csv), where `row` is the position in the original `audit.csv`. A human spot-check of the 12 disagreements and 11 borderline rows, about 5 minutes, would close most of the gap.
+**Provenance and limits.** The `manual_correct` labels were assigned in a single pass. Each prediction was judged on whether it states a correct answer, with the gold aliases as the main reference and general knowledge for equivalences. This is not an independent audit, so the gate is provisional and the methodology's wording ("hand-labelled") is not met. Labels and notes are in [`pilot_audit_labels.csv`](pilot_audit_labels.csv), where `row` is the position in the original `audit.csv`. A second, independent check of the 12 disagreements and 11 borderline rows, about 5 minutes, would close most of the gap.
 
 | | Agreement | Notes |
 |---|---:|---|

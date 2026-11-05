@@ -1,11 +1,6 @@
-"""Semantic-entropy baseline: score the small model's sampled answers and evaluate them as a router.
+"""Semantic entropy of sampled answers as an escalation score, evaluated like the probes.
 
     python scripts/semantic_entropy_baseline.py --analysis runs/analysis --samples-root runs/ext --out results
-
-Each calibration or test question has five answers sampled at temperature 0.5 (scripts/sample_answers.py).
-The escalation score is their discrete semantic entropy (cascade_shift/semantic_entropy.py). It is
-compared with the selected probes and the log-probability baselines on the drawn mixtures (seeds 0-4,
-headline lambda). Writes `se_scores.csv` and `se_points.csv`.
 """
 
 from __future__ import annotations

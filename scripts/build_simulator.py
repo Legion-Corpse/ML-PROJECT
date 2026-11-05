@@ -1,12 +1,6 @@
-"""Interactive shift simulator: one self-contained HTML page built from the committed analysis outputs.
+"""Build the self-contained demo page, demo/simulator.html, from demo/template.html and the committed results.
 
     python scripts/build_simulator.py
-
-Reads results/*.csv, results/outcomes.csv.gz and data/judge_items.csv.gz, and writes demo/simulator.html,
-which opens offline in any browser (no server, no network, no installs). The page is demo/template.html
-with the extracted numbers inlined as JSON. Every number on the page is computed here, the same way as in
-the final report: routing curves for mixture seed 0, metrics as the mean of the five mixture seeds at the
-headline price, recovery as in Fig. 4 and the stream regret as in Table V of the report.
 """
 
 from __future__ import annotations

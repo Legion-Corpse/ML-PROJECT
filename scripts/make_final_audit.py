@@ -1,11 +1,7 @@
-"""Stratified sample of answers for the final grader audit (replaces the "label every flagged answer" plan).
+"""Stratified sample of non-test answers for the grader audit.
 
-    python -P scripts/make_final_audit.py --questions run/questions_v2.parquet \
-        --small-root <dir with full/> --large-root <dir with full/> --out docs/final_audit_sheet.csv
-
-Strata: dataset x model x {flagged, unflagged}. "Flagged" answers are those where the exact and containment rules
-disagree or that are accepted only through a relaxation. Sampling uses NON-TEST rows only, so labelling never
-exposes a test outcome. The sheet carries each stratum's population size so `audit_grader.py` can weight.
+    python -P scripts/make_final_audit.py --questions run/questions_v2.parquet --small-root <dir> \
+        --large-root <dir> --out docs/final_audit_sheet.csv
 """
 
 from __future__ import annotations

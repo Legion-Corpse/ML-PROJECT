@@ -1,14 +1,6 @@
-"""Deterministic splits, PopQA popularity bands, pilot subset, and mixture shifts (METHODOLOGY §2).
+"""Deterministic splits, PopQA popularity bands, the pilot subset and mixture shifts.
 
-Output of `assign_splits` (the canonical `questions.parquet`) adds:
-  family  "A" (TriviaQA source + targets) or "B" (PopQA)
-  role    "source" or "target"
-  band    PopQA band ("source", "T1", "T2", "T3"); None for Family A
-  split   probe_train | probe_val | calib | test | label_pool
-  pilot   True for the fixed pilot subset (`pilot_per_dataset` rows per dataset), drawn only from
-          probe_train and label_pool rows so pilot decisions never see calibration or test outcomes
-Rows not selected for any split are dropped, so only selected questions are ever generated.
-"""
+`assign_splits` adds family, role, band, split (probe_train, probe_val, calib, test, label_pool) and pilot."""
 
 from __future__ import annotations
 

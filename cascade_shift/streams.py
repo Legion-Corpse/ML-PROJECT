@@ -1,8 +1,4 @@
-"""Prequential streams, label-free drift detectors and recalibration policies (methodology C.10, E.3).
-
-A stream is a sequence of row indices with a severity schedule alpha_i. Every query is answered under
-the rule in force when it arrives and scored with its own stored outcome before its label can be used.
-"""
+"""Prequential streams, score drift detectors (KS and CUSUM) and recalibration policies."""
 
 from __future__ import annotations
 
@@ -18,7 +14,6 @@ BLOCK = 100
 KS_EVERY, WINDOW = 50, 500
 
 
-# ---------------------------------------------------------------- stream construction
 
 
 def schedule(kind: str, length: int, onset: int, end: int | None = None, alpha1: float = 1.0,
@@ -54,7 +49,6 @@ def build_stream(src: np.ndarray, tgt: np.ndarray, alpha: np.ndarray, rng: np.ra
     return rows, is_t
 
 
-# ---------------------------------------------------------------- detectors
 
 
 @dataclass
@@ -181,7 +175,6 @@ def outcome_false_alarm_rate(s, l, v, t: float, lam: float, every: int, kappa: f
     return alarms, exposure
 
 
-# ---------------------------------------------------------------- recalibration rules
 
 
 def threshold_rule(t: float):
@@ -251,8 +244,7 @@ def run_policy(s, l, v, is_t, lam: float, t_source: float, policy: dict, cal: tu
                 continue
             i += 1
     elif kind in ("outcome", "hybrid"):
-        # a monitoring label for every `every`-th query feeds the outcome monitor; "hybrid" also runs the
-        # score detectors, and an alarm from either one requests k labels and recalibrates
+        # outcome monitor on every `every`-th label; "hybrid" also runs the score detectors
         mon = OutcomeMonitor(policy["kappa"], policy["h"], lam)
         det = Detector(detector_cfg, cal_scores) if kind == "hybrid" else None
         det_from, every = 0, policy["every"]

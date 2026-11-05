@@ -1,13 +1,6 @@
-"""Teacher-forced hidden-state extraction for the small model (METHODOLOGY §3, §8).
+"""Hidden-state features of the small model from one teacher-forced pass over prompt + answer.
 
-For each query, the prompt tokens plus the generated answer tokens are run through the model once.
-Per selected layer we keep three poolings (config.POOLINGS):
-  prompt_last  state at the last prompt token (pre-generation signal)
-  answer_last  state at the last answer token
-  answer_mean  mean state over the answer tokens
-For an empty answer, the two answer poolings fall back to prompt_last (flagged as `empty`).
-Also returns answer-token log-probabilities from the same pass.
-"""
+Per layer: prompt_last, answer_last and answer_mean poolings, plus the answer-token log-probabilities."""
 
 from __future__ import annotations
 

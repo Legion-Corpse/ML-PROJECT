@@ -1,10 +1,6 @@
-"""Sampled answers of the small model for the semantic-entropy baseline (sharded and resumable).
+"""Sampled answers of the small model for the semantic-entropy baseline.
 
     python scripts/sample_answers.py --questions runs/questions.parquet --root runs/full --pair qwen05
-
-Only the rows a baseline needs are sampled: source calibration and every test split (thresholds are
-tuned on the former, mixtures are drawn from the latter). Writes raw/<pair>/samples/<dataset>/shard_*.parquet
-with one list of answers per question.
 """
 
 from __future__ import annotations

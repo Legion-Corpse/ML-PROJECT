@@ -1,17 +1,6 @@
-"""Streaming drift detection and recalibration (methodology C.10, E.3; hypothesis H6).
+"""Streams: detector calibration, false-alarm check, and scheduled vs. drift-triggered recalibration.
 
     python scripts/streams.py --analysis runs/analysis --out results
-
-1. Calibrate the detectors per family on source-only streams resampled from the calibration split
-   (no labels): KS level and CUSUM threshold h (kappa = 0.5) each get half of the false-alarm budget of
-   one alarm per 10,000 queries; the combination is then checked against the full budget.
-2. Validate the false-alarm rate on no-drift streams that use every source-test query once (20 orders).
-3. Run abrupt, gradual and recurring streams (20 orders each) under the frozen threshold, scheduled
-   recalibration (M in {500, 1000}, k in {25, 100}) and drift-triggered recalibration (k in {25, 100}),
-   each with R3 (threshold re-tune on the k labels) or R4 (isotonic benefit map, pooled with the
-   calibration split). Regret is measured against the empirical-maximum threshold of the static
-   mixture at the nearest grid severity (seed 0).
-Writes `stream_detectors.csv`, `stream_runs.csv` and `stream_curves.csv`.
 """
 
 from __future__ import annotations

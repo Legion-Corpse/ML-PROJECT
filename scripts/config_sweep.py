@@ -1,10 +1,6 @@
-"""Probe design factors under shift (hypotheses H3, H4): every layer x pooling x target configuration.
+"""Routing under shift for every probe configuration (layer x pooling x target).
 
     python scripts/config_sweep.py --analysis runs/analysis --out results
-
-For each configuration the source threshold is tuned on the calibration split and the routing metrics
-are computed on the alpha = 0 and alpha = 1 mixtures of every target (drawn variant, seeds 0-4,
-headline lambda). Writes `config_sweep.csv`.
 """
 
 from __future__ import annotations

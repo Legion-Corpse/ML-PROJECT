@@ -1,11 +1,7 @@
-"""Validate the LLM judge against the audit labels and build a judge-graded outcome table.
+"""Judge against the audit labels, and an outcome table graded by the judge.
 
-    python scripts/judge_eval.py --judge-root runs/ext/judge/Llama-3.1-8B-Instruct \
-        --labels docs/final_audit_labels.csv --outcomes runs/analysis/outcomes.parquet --out runs/analysis_judge
-
-Prints the weighted agreement of the rule grader and of the judge (P(correct) > 0.5) with the audit labels,
-overall and per dataset, and writes `outcomes.parquet` in which s and l are the judge's verdicts (the rule
-grades are kept as s_rule and l_rule), so every analysis script can be re-run under judge grading.
+    python scripts/judge_eval.py --judge-root runs/ext/judge/Llama-3.1-8B-Instruct --labels docs/final_audit_labels.csv \
+        --outcomes runs/analysis/outcomes.parquet --out runs/analysis_judge
 """
 
 from __future__ import annotations

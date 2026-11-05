@@ -1,13 +1,7 @@
-"""Graded outcome table from committed files only (no GPU, no generation outputs).
+"""Rebuild the graded outcome table from committed files only (no GPU).
 
     python scripts/build_questions.py --out runs/questions_v2.parquet
     python scripts/export_outcomes.py --questions runs/questions_v2.parquet --out results/outcomes.csv.gz
-
-The answers of both models are in `data/judge_items.csv.gz`; each is graded against the full alias list
-of the question table, exactly as `build_outcomes.py` does, and the LLM judge's verdicts are added from
-`results/judge/judge_verdicts.csv.gz`. Columns: qid, dataset, band, split, relation, popularity, s, l
-(rule grader), s_em, l_em (exact match only), s_judge, l_judge (judge, P(correct) > 0.5). The test-split
-accuracies reproduce the capability table of the results document exactly.
 """
 
 from __future__ import annotations

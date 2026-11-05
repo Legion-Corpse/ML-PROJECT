@@ -1,8 +1,4 @@
-"""Evaluation metrics (METHODOLOGY §4-5).
-
-Frontier metrics (NRQ, APGR, FDA) are threshold-free; TTR, budget drift and the SRE evaluate a
-specific threshold policy; `decompose` splits the deployed loss into four additive terms.
-"""
+"""Evaluation metrics: routing curves (NRQ, APGR, FDA), threshold regret (TTR), the loss decomposition and the SRE."""
 
 from __future__ import annotations
 
@@ -33,7 +29,6 @@ def trapezoid(y, x) -> float:
     return float(np.sum((x[1:] - x[:-1]) * (y[1:] + y[:-1]) / 2))
 
 
-# ---------------------------------------------------------------- RQ1: frontier deformation
 
 
 def nrq(s, l, v, grid=FRONTIER_GRID) -> float:
@@ -67,7 +62,6 @@ def fda(src, tgt, grid=FRONTIER_GRID, r_max: float = 1.0) -> float:
     return trapezoid(a0 - a1, grid)
 
 
-# ---------------------------------------------------------------- threshold transfer
 
 
 def ttr(s, l, v, t: float, lam: float, **ustar_kw) -> float:
@@ -84,7 +78,6 @@ def score_shift(v_source, v_target) -> float:
     return float(ks_2samp(np.asarray(v_source), np.asarray(v_target)).statistic)
 
 
-# ---------------------------------------------------------------- RQ2: decomposition
 
 
 @dataclass
@@ -111,7 +104,7 @@ class Decomposition:
 
 
 def decompose(src, tgt, t_src: float, lam: float, order: str = "shapley", **ustar_kw) -> Decomposition:
-    """Exact four-term split of L = U(t_src; source) - U(t_src; target) (METHODOLOGY §5).
+    """Exact four-term split of L = U(t_src; source) - U(t_src; target).
 
     L = cap_marginal + cap_complementarity + ranking + transport, where
     cap_complementarity + ranking = routing_gain_change. The product split needs positive headroom
@@ -155,7 +148,6 @@ def decompose(src, tgt, t_src: float, lam: float, order: str = "shapley", **usta
     )
 
 
-# ---------------------------------------------------------------- probe-only view
 
 
 def auroc(y, score) -> float:
@@ -194,7 +186,6 @@ def escalation_prf(s, l, v, t: float) -> dict[str, float]:
     return {"precision": prec, "recall": rec, "f1": f1}
 
 
-# ---------------------------------------------------------------- uncertainty
 
 
 def bootstrap_ci(

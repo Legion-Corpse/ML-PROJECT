@@ -21,7 +21,7 @@ dependencies = [
 # Preinstalled on Kaggle; install locally only if you want to run generation.
 gen = ["torch>=2.1", "transformers>=4.43", "accelerate>=0.30", "datasets>=2.18", "huggingface_hub>=0.23",
        "packaging>=23"]
-# Figures, the .docx documents and the Markdown copy of the report (make_result_figures.py, build_docx.py, report_md.py).
+# Figures and the .docx/.pdf documents (make_result_figures.py, build_docx.py).
 report = ["matplotlib>=3.7", "python-docx>=1.1", "pypandoc_binary>=1.13"]
 dev = ["pytest>=7", "ruff>=0.5"]
 

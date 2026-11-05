@@ -1,14 +1,4 @@
-"""Synthetic cascade data with controllable shift, for tests and for building analysis code early.
-
-Generative story for one query:
-  z ~ Bernoulli(alpha)                      domain (0 = source, 1 = target)
-  d ~ N(z * difficulty_shift, 1)            latent difficulty
-  h = d * u_z + z * domain_offset * w + noise   hidden-state features (d_feat dims)
-  s ~ Bernoulli(sigmoid(-slope * d + bias_small))
-  l ~ Bernoulli(sigmoid(-slope * d + bias_small + large_gap))
-In the target domain the direction that encodes difficulty is rotated by `rotation` radians, so a
-probe fitted on source loses ranking quality as alpha grows.
-"""
+"""Synthetic cascade data with controllable shift, for the tests."""
 
 from __future__ import annotations
 

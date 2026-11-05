@@ -7,8 +7,7 @@ def _dtype_kwarg(torch_dtype) -> dict:
     import transformers
     from packaging.version import Version
 
-    # `dtype=` replaced `torch_dtype=` in 4.56. Older versions silently ignore an unknown `dtype`
-    # (loading fp32, which would not fit a 7B model on a T4), so pick the keyword by version.
+    # `dtype=` replaced `torch_dtype=` in 4.56; older versions would silently load fp32
     if Version(transformers.__version__) >= Version("4.56"):
         return {"dtype": torch_dtype}
     return {"torch_dtype": torch_dtype}
@@ -19,7 +18,7 @@ def default_device_map(role: str):
 
     if not torch.cuda.is_available():
         return None
-    # The 1.5B small model fits on one T4; the 7B large model is split across both.
+    # small model on one T4; the 7B model split across both
     return {"": 0} if role == "small" else "auto"
 
 

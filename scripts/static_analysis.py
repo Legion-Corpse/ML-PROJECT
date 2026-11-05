@@ -1,12 +1,6 @@
-"""Static RQ1/RQ2 sweeps: routing curves, NRQ, FDA, TTR, AG, the loss decomposition and the SRE.
+"""Routing curves, NRQ, FDA, TTR, AG, the loss decomposition and the SRE for every mixture.
 
     python scripts/static_analysis.py --analysis runs/analysis --out results
-
-Routers: the headline benefit and correctness probes (chosen on probe-validation, see
-train_probes.py) and the two log-probability baselines. Thresholds are tuned on the source calibration
-split only. Mixtures P_alpha (methodology C.7) are drawn for seeds 0-4; Family B is run as drawn and
-relation-stratified. Writes `static_points.csv` (every seed, severity, router and lambda),
-`static_boot.csv` (seed 0 bootstrap intervals) and `curves.csv` (routing curves for the figures).
 """
 
 from __future__ import annotations

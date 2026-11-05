@@ -1,10 +1,6 @@
-"""Integrity check of a downloaded generation run (e.g. from `kaggle kernels output`).
+"""Integrity check of a downloaded generation run.
 
     python -P scripts/verify_run.py --root <dir containing full/ and run/> --pair qwen05 --role small
-
-`-P` keeps the current directory off the import path, which matters for downloaded (untrusted) folders.
-Accuracy is shown for non-test splits only. Checks: question-table hash against the manifest, one answer per question, shard counts, and for the small
-role the stored features (shape, layers, row alignment, finiteness). Prints accuracy per dataset.
 """
 
 from __future__ import annotations
@@ -73,7 +69,7 @@ def main() -> int:
         check("features all finite", bad_rows == 0, f"{bad_rows} bad rows")
         check("no NaN log-probabilities", int(df.mean_logprob.isna().sum()) == 0)
 
-    # Accuracy is reported on non-test splits only: the methodology forbids test outcomes from informing any choice.
+    # non-test splits only: test outcomes must not inform any choice
     m = q[q.split != "test"].merge(df[["qid", "pred"]], on="qid")
     res = [grade(p, list(a), qq) for p, a, qq in zip(m.pred, m.answers, m.question)]
     m["correct"], m["relaxed"] = [r["correct"] for r in res], [r["relaxed"] for r in res]

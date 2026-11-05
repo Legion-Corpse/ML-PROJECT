@@ -1,16 +1,7 @@
-"""Answer normalisation and matching (METHODOLOGY C.1).
+"""Answer grading.
 
-A prediction is correct if, after canonicalisation, it
-  * exactly matches a gold alias (exact rule), or
-  * contains an alias as a contiguous whole-word span, with at most `MAX_EXTRA_WORDS` extra words that are
-    not restated question words, no negation/alternative/"and" marker and no list separator (containment rule), or
-  * is a comma/semicolon/"and" list whose every item exactly matches an alias (list rule).
-
-`normalize_answer` is the plain normaliser (also used to de-duplicate questions). `canonical` adds number
-words -> digits, a leading possessive determiner strip and plural folding; it is used for grading only.
-`relaxed` marks answers accepted only thanks to the canonicalisation, question-word or list relaxations
-(versions 1 of the grader rejected them); such answers are flagged `ambiguous` for the manual audit.
-"""
+After canonicalisation an answer is correct if it matches a gold alias exactly, contains one as whole words with at
+most five extra words (no negation, alternatives or lists), or is a list whose every item matches an alias."""
 
 from __future__ import annotations
 

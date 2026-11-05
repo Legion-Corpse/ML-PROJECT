@@ -1,12 +1,6 @@
-"""One-hidden-layer MLP probes (extended scope) and their routing under shift.
+"""One-hidden-layer MLP probes compared with the linear probes under shift.
 
     python scripts/mlp_probe.py --analysis runs/analysis --features-root runs/small --out results
-
-For each family and target (correctness, benefit) an MLP with 256 ReLU units is trained on the same
-layer and pooling as the selected linear probe, on standardised probe-train features. The L2 penalty is
-chosen from {1e-4, 1e-3, 1e-2, 1e-1} by probe-validation log-loss; training uses Adam with early
-stopping on an internal 10% split. The MLP and linear scores are then compared on the drawn mixtures
-(seeds 0-4, alpha in {0, 0.1, ..., 1}, headline lambda). Writes `mlp_selection.csv` and `mlp_points.csv`.
 """
 
 from __future__ import annotations

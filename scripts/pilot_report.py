@@ -1,10 +1,6 @@
-"""Pilot gate report (METHODOLOGY §10).
+"""Pilot gates: headroom (G2), probe AUROC (G3) and, with --audit, the grader check (G1).
 
     python scripts/pilot_report.py --questions runs/questions.parquet --root runs/pilot --pair qwen
-
-Prints per-dataset accuracy and headroom, gates G2 (headroom) and G3 (probe AUROC), feature health,
-and a throughput extrapolation to the full run. Writes `audit.csv` for the manual grader check;
-fill its `manual_correct` column with 1/0 and rerun with `--audit audit.csv` to get gate G1.
 """
 
 from __future__ import annotations

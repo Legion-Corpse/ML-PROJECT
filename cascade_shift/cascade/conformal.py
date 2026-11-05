@@ -1,14 +1,7 @@
-"""Conformal risk control for the escalation threshold (recalibration arm R6).
+"""Conformal risk control of the missed-fix rate (recalibration arm R6).
 
-The controlled loss is the missed fix, L_i(t) = 1[s_i = 0, l_i = 1, v_i <= t]: a query the large model
-would have fixed but that the threshold t keeps on the small model. It is non-decreasing in t, the
-condition conformal risk control needs. With n labelled exchangeable queries, the threshold
-
-    t_hat = max{ t : (n * R_n(t) + 1) / (n + 1) <= eps }
-
-has expected missed-fix rate at most eps on a new query from the same distribution
-(Angelopoulos et al., conformal risk control, with the loss bounded by 1).
-"""
+A missed fix is a query the large model would fix (s = 0, l = 1) that the threshold keeps on the small model. The
+largest t with (n * R_n(t) + 1) / (n + 1) <= eps keeps the expected missed-fix rate at most eps."""
 
 from __future__ import annotations
 

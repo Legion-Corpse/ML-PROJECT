@@ -1,12 +1,6 @@
-"""Train correctness and benefit probes for every layer x pooling, per family, and score every row.
+"""Train correctness and benefit probes for every layer x pooling, and score every question.
 
-    python scripts/train_probes.py --outcomes runs/analysis/outcomes.parquet \
-        --features-root runs/small --out runs/analysis
-
-Family A probes train on TriviaQA probe-train, Family B probes on the PopQA source probe-train.
-C is chosen by probe-validation log-loss; the headline configuration per target is the one with the
-highest probe-validation AUROC for its own positive class (methodology D.3). Writes
-`probe_selection.csv` (all configurations) and `scores_{A,B}.parquet` (v for every row and configuration).
+    python scripts/train_probes.py --outcomes runs/analysis/outcomes.parquet --features-root runs/small --out runs/analysis
 """
 
 from __future__ import annotations

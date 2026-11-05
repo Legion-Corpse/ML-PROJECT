@@ -1,10 +1,4 @@
-"""Discrete semantic entropy of sampled answers (a baseline escalation score).
-
-Answers are clustered by meaning with the grader's equivalence instead of an entailment model: two
-answers are equivalent when their canonical forms are equal or one occurs in the other as a whole-word
-span (bidirectional containment on canonical text). The entropy of the cluster frequencies is the
-score; higher means the small model is less certain. Empty answers form their own cluster.
-"""
+"""Discrete semantic entropy of sampled answers, clustered with the grader's equivalence (a baseline score)."""
 
 from __future__ import annotations
 

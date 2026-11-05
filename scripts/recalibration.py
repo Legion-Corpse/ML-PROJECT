@@ -1,13 +1,6 @@
-"""RQ3 recalibration arms R0-R5 (methodology C.9) and the measured severity S(alpha) (C.7).
+"""Recalibration arms R0-R5 over severities, seeds and label budgets.
 
     python scripts/recalibration.py --analysis runs/analysis --features-root runs/small --out results
-
-For every family, target, severity and seed (drawn mixtures, headline lambda), an adaptation sample is
-drawn from the source calibration split and the target label pool in proportions (1 - alpha, alpha).
-Arms: R0 frozen; R1 quantile-preserve; R2 importance-weighted re-tune; R3 threshold re-tune
-(adaptation-only and pooled); R4 isotonic benefit recalibration; R5 probe refit (benefit probe,
-every severity and budget, on the seeds given by --r5-seeds).
-Writes `recal.csv` (one row per arm, k and draw) and `severity.csv`; per-target parts in `recal_parts/`.
 """
 
 from __future__ import annotations

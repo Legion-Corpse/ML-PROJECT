@@ -84,21 +84,3 @@ def test_committed_results_reproduce_the_reported_numbers():
     assert (round(t.s.mean(), 3), round(t.l.mean(), 3)) == (0.153, 0.541)
     assert len(o) == 57_794 and o.qid.is_unique
 
-
-def test_relabel_assignment_is_balanced_and_distinct():
-    mk = _script("make_relabel_sheets")
-    rows = mk.assign(896, ["a", "b", "c", "d"], per_row=2, seed=0)
-    assert {len(r) for r in rows.values()} == {448}
-    counts = np.bincount(np.concatenate(list(rows.values())), minlength=896)
-    assert (counts == 2).all()  # every row twice, never twice by the same annotator
-    with pytest.raises(ValueError):
-        mk.assign(10, ["a", "b"], per_row=3, seed=0)
-
-
-def test_merge_relabels_kappa_and_pairs():
-    mr = _script("merge_relabels")
-    a, b = pd.Series([1, 1, 0, 0, 1, 0]), pd.Series([1, 1, 0, 0, 0, 1])
-    assert mr.cohen_kappa(a, b) == pytest.approx((4 / 6 - 0.5) / 0.5)
-    long = pd.DataFrame(dict(id=[1, 1, 2, 2, 3], annotator=["x", "y", "x", "y", "x"], label=[1, 0, 1, 1, 0], note=""))
-    p = mr.pair_table(long)
-    assert p.index.tolist() == [1, 2] and p.a.tolist() == [1, 1] and p.b.tolist() == [0, 1]

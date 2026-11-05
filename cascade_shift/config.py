@@ -1,4 +1,4 @@
-"""Project-wide constants. Values marked pre-registered are fixed by docs/METHODOLOGY.md."""
+"""Project-wide constants. Values marked pre-registered are fixed in docs/methodology_document.md."""
 
 from __future__ import annotations
 
@@ -12,8 +12,7 @@ class ModelPair:
     name: str
     small: str
     large: str
-    # Indices into the HF `hidden_states` tuple: entry 0 is the embedding output, entry i is the
-    # output of decoder layer i, and the last entry is after the final norm (transformers 4.x and 5.x).
+    # indices into the HF `hidden_states` tuple: 0 is the embedding output, i is decoder layer i
     small_layers: tuple[int, ...]
 
 
@@ -41,7 +40,7 @@ PAIRS: dict[str, ModelPair] = {
 
 POOLINGS: tuple[str, ...] = ("prompt_last", "answer_last", "answer_mean")
 
-# Generation (METHODOLOGY §8)
+# Generation
 MAX_NEW_TOKENS = 32
 SHARD_SIZE = 2000
 
@@ -57,8 +56,7 @@ DATASETS: tuple[str, ...] = tuple(DATASET_SOURCES)
 
 FAMILY_A_SOURCE = "triviaqa"
 FAMILY_A_TARGETS: tuple[str, ...] = ("nq_open", "sciq", "hotpotqa")
-# G1 fallback (final grader audit, docs/PILOT_LOG.md): SciQ agreement 82.8% < 90%, so SciQ is exploratory only.
-# FAMILY_A_TARGETS still drives split construction, which keeps the question table unchanged.
+# SciQ missed the grader-agreement bar (82.8% < 90%), so it is exploratory; it still shapes the splits.
 FAMILY_A_CONFIRMATORY_TARGETS: tuple[str, ...] = ("nq_open", "hotpotqa")
 EXPLORATORY_TARGETS: tuple[str, ...] = ("sciq",)
 FAMILY_B_DATASET = "popqa"
@@ -67,7 +65,7 @@ POPQA_BANDS: tuple[str, ...] = ("source", "T1", "T2", "T3")
 
 @dataclass(frozen=True)
 class SplitSizes:
-    """Split sizes (METHODOLOGY §2). Tests pass smaller values."""
+    """Split sizes. Tests pass smaller values."""
 
     triviaqa_probe_train: int = 16_000
     triviaqa_probe_val: int = 4_000
@@ -80,8 +78,7 @@ class SplitSizes:
     popqa_probe_val: int = 500
     popqa_calib: int = 1_000
     popqa_band_label_pool: int = 500
-    # Family B source re-split (v2): the de-duplicated PopQA source has 5,118 rows, so the v1 sizes left only
-    # 618 test questions, fewer than the 1,200-query mixtures and the streams need. Test is the remainder (1,818).
+    # PopQA source re-split (v2): leaves 1,818 test questions for the 1,200-query mixtures and the streams
     popqa_v2_probe_train: int = 2_200
     popqa_v2_probe_val: int = 400
     popqa_v2_calib: int = 700

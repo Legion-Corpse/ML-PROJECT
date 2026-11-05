@@ -1,10 +1,6 @@
-"""On-disk layout (PROJECT_PLAN §3 data contract).
+"""On-disk layout of a run: raw/<pair>/<role>/<dataset>/, features/<pair>/<dataset>/ and timing/.
 
-<root>/raw/<pair>/<role>/<dataset>/shard_XXXX.parquet   per-role generations
-<root>/features/<pair>/<dataset>/shard_XXXX.npz         small-model features (qids, feats, layers)
-<root>/timing/<pair>_<role>.jsonl                        per-shard timings
-A shard's parquet is written last, so its presence marks the shard (and its features) complete.
-"""
+A shard's parquet is written last, so its presence marks the shard (and its features) complete."""
 
 from __future__ import annotations
 

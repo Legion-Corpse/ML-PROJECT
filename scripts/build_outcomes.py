@@ -1,11 +1,7 @@
-"""Join both models' generations onto the question table, grade them, and write one outcome table.
+"""Grade both models' answers and write the outcome table.
 
-    python scripts/build_outcomes.py --questions runs/questions_v2.parquet \
-        --small-root runs/small --large-root runs/large --out runs/analysis/outcomes.parquet
-
-Columns: question metadata (dataset, band, split, relation, popularity), s and l (refined grader),
-s_em and l_em (exact match only, for the sensitivity check), the small model's log-probability
-baselines and the answer lengths. Rows follow the question table's order.
+    python scripts/build_outcomes.py --questions runs/questions_v2.parquet --small-root runs/small \
+        --large-root runs/large --out runs/analysis/outcomes.parquet
 """
 
 from __future__ import annotations

@@ -1,13 +1,6 @@
-"""Generate answers for one model role, sharded and resumable.
+"""Generate answers for one model role, sharded and resumable (the small role also saves hidden states).
 
-    # small model: answers + hidden-state features
-    python scripts/run_generation.py --questions runs/questions.parquet --root runs/pilot \
-        --pair qwen --role small --pilot
-    # large model: answers only
-    python scripts/run_generation.py --questions runs/questions.parquet --root runs/pilot \
-        --pair qwen --role large --pilot
-
-Existing shards are skipped, so a run that dies can be restarted with the same command.
+    python scripts/run_generation.py --questions runs/questions.parquet --root runs/pilot --pair qwen --role small
 """
 
 from __future__ import annotations

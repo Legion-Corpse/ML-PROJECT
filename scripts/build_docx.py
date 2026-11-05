@@ -1,12 +1,7 @@
-"""Build a submission .docx from one of the Markdown documents in docs/.
+"""Build a styled .docx from a Markdown document in docs/ (convert it to PDF with LibreOffice).
 
     python scripts/build_docx.py docs/methodology_document.md "Methodology"
     python scripts/build_docx.py docs/results_document.md "Results, Discussion and Inference"
-
-pandoc (via pypandoc_binary) converts Markdown + LaTeX math to docx with native OMML equations;
-python-docx then styles the reference document and post-processes tables and the code block. The
-Markdown starts with the title line, a bold subtitle line and the author line, which are replaced by
-the title block and a borderless author table.
 """
 
 import re
@@ -210,8 +205,7 @@ def add_author_table(doc):
         r2 = p2.add_run(reg)
         r2.font.size = Pt(11)
         r2.font.name = FONT
-    # Borderless: no table style, every border "nil", no header-row conditional formatting (Word draws a
-    # rule under the first row of the default "Table" style even when LibreOffice does not).
+    # borderless: no table style and every border "nil"
     tblPr = table._tbl.tblPr
     for tag in ("w:tblStyle", "w:tblBorders", "w:tblLook"):
         old = tblPr.find(qn(tag))

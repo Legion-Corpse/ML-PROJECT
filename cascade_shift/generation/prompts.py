@@ -1,8 +1,4 @@
-"""Prompt construction (METHODOLOGY §8).
-
-The five exemplars are hand-written rather than drawn from any dataset, so the prompt does not favour
-the source distribution. Dataset questions matching an exemplar are removed in `data.splits`.
-"""
+"""Chat prompt: a short-answer instruction and five hand-written examples (none taken from a dataset)."""
 
 from __future__ import annotations
 

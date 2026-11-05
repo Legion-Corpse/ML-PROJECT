@@ -1,14 +1,6 @@
-"""Near-duplicate and shared-entity audit of the question table (methodology B.4 step 4).
+"""Near-duplicate and shared-entity audit of the question table.
 
     python scripts/dedup_audit.py --questions runs/questions_v2.parquet --out results/dedup_audit.csv
-
-1. Near-duplicates: pairs of retained questions whose normalised token sets have Jaccard overlap >= 0.9
-   (exact duplicates were already removed by `dedup_questions`). Pairs are counted by the two questions'
-   (dataset, split) cells, so the rows that matter are those linking a probe-training, validation or
-   calibration question to a test question, or a source question to a target question.
-2. Shared PopQA subjects: questions whose subject entity (`subj_id` on the hub) also occurs in another
-   split or band. Needs the `datasets` package and internet; skipped with --no-entities.
-Writes one row per (kind, cell pair) with the number of pairs and of distinct questions involved.
 """
 
 from __future__ import annotations

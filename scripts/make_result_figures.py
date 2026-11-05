@@ -1,12 +1,6 @@
-"""Figures for the results document (PNG, 200 dpi) from the analysis outputs.
+"""Result figures (PNG) and, with --paper, the final report's vector PDFs, from the committed results.
 
-    python scripts/make_result_figures.py --analysis results --results results --out docs/figures
-
-Every input is committed under results/ (probe_selection.csv, outcomes.csv.gz and the analysis CSVs), so
-the figures can be regenerated without the generation runs. `--analysis runs/analysis` also works.
-
-With --paper, the four figures of the final report are written as vector PDFs to <out>/paper/, drawn at the
-IEEE two-column text width with 8 pt text and without the overall title (the caption carries it).
+    python scripts/make_result_figures.py --analysis results --results results --out docs/figures [--paper]
 """
 
 from __future__ import annotations
