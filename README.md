@@ -136,6 +136,7 @@ notebooks/
 demo/
   simulator.html         interactive demo (self-contained, opens offline)
   template.html          page template that build_simulator.py fills with the data
+  DESIGN.md              design direction and the reason for each visual choice
 tests/                   pytest suite (no GPU or downloads needed)
 results/                 analysis outputs behind every table and figure (llama/, mixed/: other pairs; judge/: judge grading)
 data/                    judge_items.csv.gz: every answer of both models

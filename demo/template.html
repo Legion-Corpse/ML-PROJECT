@@ -5,201 +5,249 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cascade Shift Simulator</title>
 <style>
+/* Design notes and the reason for each choice: demo/DESIGN.md */
 :root {
   color-scheme: light;
-  --page: #f9f9f7; --surface: #fcfcfb; --raised: #ffffff;
-  --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
-  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
-  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
-  --on-s1: #ffffff; --on-s2: #ffffff; --on-s3: #ffffff; --on-s4: #0b0b0b;
-  --wash: rgba(42,120,214,0.08); --good: #006300; --bad: #b42318;
-  --shadow: 0 1px 2px rgba(11,11,11,0.06), 0 4px 16px rgba(11,11,11,0.05);
+  --page: #f1f0eb; --panel: #ffffff; --wash: #e8f0fb;
+  --ink: #17191c; --ink2: #464a52; --muted: #5e626b;
+  --rule: #dcdad3; --axis: #b6b4ab; --edge: #8a8f98;
+  --hover: #f1f0eb; --press: #e4e2db;
+  --blue: #2268c9; --on-blue: #ffffff;
+  --orange: #e0602a; --on-orange: #17191c;
+  --g1: #3f434a; --on-g1: #ffffff;
+  --g2: #8a8f98; --on-g2: #17191c;
+  --ok: #1d6b2f; --bad: #b42318; --focus: #17191c;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --page: #0d0d0d; --surface: #1a1a19; --raised: #222220;
-    --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
-    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
-    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
-    --on-s1: #ffffff; --on-s2: #ffffff; --on-s3: #ffffff; --on-s4: #ffffff;
-    --wash: rgba(57,135,229,0.12); --good: #0ca30c; --bad: #f97066;
-    --shadow: none;
+    --page: #111214; --panel: #1a1c1f; --wash: rgba(79,143,230,0.14);
+    --ink: #eceae4; --ink2: #c4c2ba; --muted: #9a9ca3;
+    --rule: #2c2e32; --axis: #3d4046; --edge: #7f848c;
+    --hover: #24272b; --press: #2f3237;
+    --blue: #4f8fe6; --on-blue: #111214;
+    --orange: #e2713e; --on-orange: #111214;
+    --g1: #b4b8bf; --on-g1: #111214;
+    --g2: #7f848c; --on-g2: #111214;
+    --ok: #5cc77a; --bad: #f2836f; --focus: #eceae4;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #0d0d0d; --surface: #1a1a19; --raised: #222220;
-  --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
-  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
-  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
-  --on-s1: #ffffff; --on-s2: #ffffff; --on-s3: #ffffff; --on-s4: #ffffff;
-  --wash: rgba(57,135,229,0.12); --good: #0ca30c; --bad: #f97066;
-  --shadow: none;
+  --page: #111214; --panel: #1a1c1f; --wash: rgba(79,143,230,0.14);
+  --ink: #eceae4; --ink2: #c4c2ba; --muted: #9a9ca3;
+  --rule: #2c2e32; --axis: #3d4046; --edge: #7f848c;
+  --hover: #24272b; --press: #2f3237;
+  --blue: #4f8fe6; --on-blue: #111214;
+  --orange: #e2713e; --on-orange: #111214;
+  --g1: #b4b8bf; --on-g1: #111214;
+  --g2: #7f848c; --on-g2: #111214;
+  --ok: #5cc77a; --bad: #f2836f; --focus: #eceae4;
 }
+
+/* base */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--page); color: var(--ink);
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-.wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
-header { padding: 22px 0 10px; }
+a[href], button, summary, select, label[for], [role="tab"], input[type="range"] { cursor: pointer; }
+:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
+code { font-size: 0.92em; }
+
+/* header and views */
+header { padding: 28px 0 0; }
 .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-h1 { font-size: 26px; line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
-.sub { color: var(--ink2); margin: 4px 0 0; font-size: 15px; }
-.authors { color: var(--muted); font-size: 13px; margin-top: 2px; }
-.iconbtn {
-  border: 1px solid var(--border); background: var(--surface); color: var(--ink2); border-radius: 8px;
-  padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+h1 { font-size: clamp(22px, 1.2vw + 14px, 28px); line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
+.sub { color: var(--ink2); margin: 6px 0 0; }
+.authors { color: var(--muted); font-size: 14px; margin: 2px 0 0; }
+nav { margin-top: 20px; border-bottom: 1px solid var(--rule); }
+.tabs { display: flex; gap: 2px; }
+.tabs button {
+  border: 0; background: none; font: inherit; color: var(--ink2); min-height: 48px; padding: 0 14px;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap;
 }
-.iconbtn:hover { color: var(--ink); }
-nav.tabs {
-  display: flex; gap: 4px; margin: 14px 0 0; border-bottom: 1px solid var(--grid); overflow-x: auto;
-  scrollbar-width: none;
-}
-nav.tabs button {
-  border: 0; background: none; font: inherit; font-size: 15px; color: var(--ink2); cursor: pointer;
-  padding: 10px 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap;
-}
-nav.tabs button:hover { color: var(--ink); }
-nav.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
-nav.tabs .num { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
-main { padding: 22px 0 8px; }
+.tabs button:hover { color: var(--ink); background: var(--hover); }
+.tabs button:active { background: var(--press); }
+.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 650; border-bottom-color: var(--ink); }
+.tabs .n { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; font-weight: 400; }
+.tabs .short { display: none; }
+main { padding: 28px 0 8px; min-height: 60vh; }
+.state { padding: 24px; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); max-width: 720px; }
+.state.error { border-color: var(--bad); }
+.state h2 { font-size: 18px; margin: 0 0 6px; }
 section[hidden] { display: none; }
-h2 { font-size: 24px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; }
-.lede { color: var(--ink2); margin: 0 0 18px; max-width: 900px; }
-h3 { font-size: 16px; margin: 0 0 10px; }
-.card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
-  box-shadow: var(--shadow);
+h2 { font-size: clamp(20px, 0.8vw + 15px, 25px); line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; }
+.lede { color: var(--ink2); margin: 0 0 22px; max-width: 880px; }
+h3 { font-size: 16px; line-height: 1.35; margin: 0 0 12px; }
+
+/* panels: flat sheets, hairline edge, no shadow */
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 20px; min-width: 0; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; margin-top: 20px; }
+.withside { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+
+/* controls: button bank, 44px targets */
+.controls { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-end; margin: 0 0 20px; }
+.control { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.control .lab { font-size: 14px; color: var(--ink2); }
+.bank { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel);
+  color: var(--ink); font: inherit; font-size: 15px; display: inline-flex; align-items: center; gap: 8px;
 }
-.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; }
-.gridChart { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.stack { display: grid; gap: 18px; }
-.controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; margin: 0 0 16px; }
-.control { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.control > .lab { font-size: 13px; color: var(--ink2); }
-.seg { display: inline-flex; background: var(--grid); border-radius: 9px; padding: 3px; gap: 2px; flex-wrap: wrap; }
-.seg button {
-  border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--ink2); padding: 6px 11px;
-  border-radius: 7px; cursor: pointer; white-space: nowrap;
-}
-.seg button:hover { color: var(--ink); }
-.seg button[aria-checked="true"] { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
-.slider { display: flex; align-items: center; gap: 12px; }
-.slider input { width: 240px; accent-color: var(--ink); }
-.slider output { font-weight: 600; min-width: 160px; font-variant-numeric: tabular-nums; }
-.play {
-  border: 1px solid var(--border); background: var(--ink); color: var(--page); font: inherit; font-size: 14px;
-  font-weight: 600; border-radius: 8px; padding: 7px 14px; cursor: pointer;
-}
-.play.secondary { background: var(--surface); color: var(--ink); }
-.chartbox { position: relative; }
-svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
-svg text { fill: var(--ink2); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-svg .tick { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-svg .axt { fill: var(--ink2); font-size: 13px; }
-svg .gl { stroke: var(--grid); stroke-width: 1; }
-svg .base { stroke: var(--axis); stroke-width: 1; }
-svg .cross { stroke: var(--muted); stroke-width: 1; pointer-events: none; }
-svg .lbl { fill: var(--ink); font-size: 13px; font-weight: 600; }
-svg .lbl2 { fill: var(--ink2); font-size: 12px; }
-svg .halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink2); margin: 0 0 8px; }
-.legend span { display: inline-flex; align-items: center; gap: 7px; }
-.key { display: inline-block; width: 18px; height: 0; border-top: 2px solid; }
+.btn:hover { background: var(--hover); }
+.btn:active { background: var(--press); }
+.btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--panel); font-weight: 600; }
+.btn:disabled { opacity: 0.5; }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--panel); font-weight: 600; min-width: 112px; justify-content: center; }
+.btn.primary:hover { background: var(--ink2); border-color: var(--ink2); }
+.btn.primary:active { background: var(--ink); }
+.range { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.range input { width: 260px; height: 44px; margin: 0; accent-color: var(--ink); }
+.range output { font-weight: 650; font-variant-numeric: tabular-nums; min-width: 170px; }
+
+/* legends and keys */
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--ink2); margin: 0 0 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.key { display: inline-block; width: 20px; height: 0; border-top: 2.5px solid; flex: none; }
 .key.dash { border-top-style: dashed; }
 .key.dot { border-top-style: dotted; }
 .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
-.tiles { display: grid; grid-template-columns: 1fr; gap: 12px; }
-.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
-.tile .tl { font-size: 13px; color: var(--ink2); line-height: 1.35; }
-.tile .tv { font-size: 32px; font-weight: 650; line-height: 1.15; margin-top: 4px; letter-spacing: -0.01em; }
-.tile .td { font-size: 13px; color: var(--ink2); margin-top: 2px; }
-.tile.hero { border-color: var(--ink); }
-.callout {
-  border-left: 3px solid var(--ink); background: var(--surface); padding: 12px 16px; border-radius: 0 10px 10px 0;
-  margin-top: 16px; font-size: 16px; line-height: 1.5;
-}
-.callout b { font-weight: 650; }
-.note { font-size: 12.5px; color: var(--muted); margin-top: 10px; line-height: 1.45; }
-details { margin-top: 12px; font-size: 13px; color: var(--ink2); }
-details summary { cursor: pointer; color: var(--ink2); }
-table.num { border-collapse: collapse; margin-top: 8px; font-size: 13px; font-variant-numeric: tabular-nums; width: 100%; }
-table.num th, table.num td { text-align: right; padding: 5px 10px; border-bottom: 1px solid var(--grid); }
+
+/* charts */
+.chartbox { position: relative; }
+svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--ink2); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+svg .tick { fill: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+svg .axt { fill: var(--ink2); font-size: 13.5px; }
+svg .gl { stroke: var(--rule); stroke-width: 1; }
+svg .base { stroke: var(--axis); stroke-width: 1; }
+svg .cross { stroke: var(--edge); stroke-width: 1; pointer-events: none; }
+svg .lbl { fill: var(--ink); font-size: 13.5px; font-weight: 600; }
+svg .lbl2 { fill: var(--ink2); font-size: 13px; }
+svg .halo { paint-order: stroke; stroke: var(--panel); stroke-width: 5px; stroke-linejoin: round; }
+
+/* readouts: the numbers the presenter reads out */
+.readouts { display: grid; gap: 12px; }
+.ro { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; }
+.ro.hero { border: 1.5px solid var(--ink); }
+.ro .l { font-size: 14px; color: var(--ink2); line-height: 1.35; }
+.ro .v { font-size: 34px; font-weight: 650; line-height: 1.15; margin-top: 6px; letter-spacing: -0.01em; }
+.ro .d { font-size: 14px; color: var(--ink2); margin-top: 2px; }
+.ro dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: baseline; }
+.ro dt { font-size: 14px; color: var(--ink2); }
+.ro dd { margin: 0; font-size: 18px; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+.ro dd small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+
+/* takeaway: the one sentence each view exists to show */
+.takeaway { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 4px 20px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--edge); }
+.takeaway .tk { font-weight: 650; font-size: 15px; padding-top: 2px; }
+.takeaway p { margin: 0; font-size: 17px; line-height: 1.55; max-width: 900px; }
+.takeaway b { font-weight: 650; }
+
+.note { font-size: 14px; color: var(--muted); margin: 12px 0 0; line-height: 1.5; }
+details { margin-top: 14px; }
+details summary { display: list-item; padding: 11px 0; line-height: 22px; color: var(--ink2); font-size: 15px; }
+details summary:hover { color: var(--ink); }
+table.num { border-collapse: collapse; margin-top: 8px; font-size: 14px; font-variant-numeric: tabular-nums; width: 100%; }
+table.num th, table.num td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--rule); }
 table.num th:first-child, table.num td:first-child { text-align: left; }
 table.num th { color: var(--ink2); font-weight: 600; }
-table.num td { color: var(--ink); }
 table.num .best { font-weight: 700; }
+.tablewrap { overflow-x: auto; }
+
+/* view 1 */
 .flow { width: 100%; height: auto; display: block; }
-.flow .box { fill: var(--raised); stroke: var(--axis); stroke-width: 1.5; }
-.flow .box.accent { fill: var(--wash); stroke: var(--s1); }
+.flow.narrow { display: none; }
+.flow .box { fill: var(--panel); stroke: var(--edge); stroke-width: 1.5; }
+.flow .box.probe { fill: var(--wash); stroke: var(--blue); stroke-width: 2; }
 .flow .arrow { stroke: var(--ink2); stroke-width: 1.6; fill: none; }
 .flow .t1 { fill: var(--ink); font-size: 15px; font-weight: 600; }
-.flow .t2 { fill: var(--ink2); font-size: 13px; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.chip {
-  display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--surface);
-  color: var(--ink2); font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 999px; cursor: pointer;
-}
-.chip[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); font-weight: 600; }
-.ex dl { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; margin: 0; }
-.ex dt { color: var(--ink2); font-size: 14px; }
-.ex dd { margin: 0; font-size: 16px; }
-.ex .q { font-size: 19px; font-weight: 600; line-height: 1.35; margin: 0 0 14px; }
-.mark { font-weight: 700; margin-left: 8px; font-size: 14px; }
-.mark.ok { color: var(--good); }
+.flow .t2 { fill: var(--ink2); font-size: 13.5px; }
+.ex .q { font-size: 20px; font-weight: 600; line-height: 1.35; margin: 16px 0 14px; }
+.ex dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 18px; margin: 0; }
+.ex dt { color: var(--ink2); font-size: 15px; padding-top: 1px; }
+.ex dd { margin: 0; font-size: 17px; }
+.ex dd .m { display: block; font-size: 13px; color: var(--muted); }
+.mark { font-weight: 650; margin-left: 8px; font-size: 15px; white-space: nowrap; }
+.mark.ok { color: var(--ok); }
 .mark.no { color: var(--bad); }
-.verdict { display: flex; gap: 10px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--grid); font-size: 15px; }
-.exnav { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: var(--muted); font-size: 13px; }
-.mix { display: grid; grid-template-columns: 150px 1fr; gap: 9px 14px; align-items: center; }
-.mix .name { font-size: 14px; color: var(--ink); line-height: 1.2; }
-.mix .name small { display: block; color: var(--muted); font-size: 12px; }
-.mixbar { display: flex; gap: 2px; height: 28px; }
-.mixbar div {
-  border-radius: 4px; display: flex; align-items: center; padding-left: 7px; font-size: 12.5px; font-weight: 600;
-  overflow: hidden; white-space: nowrap; min-width: 0; cursor: default;
-}
-.mixbar div:hover { filter: brightness(1.08); }
-.mixsep { grid-column: 1 / -1; height: 1px; background: var(--grid); margin: 2px 0; }
-#tip {
-  position: fixed; z-index: 50; pointer-events: none; background: var(--raised); color: var(--ink);
-  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; min-width: 150px;
-  box-shadow: 0 4px 18px rgba(0,0,0,.14); display: none; max-width: 320px;
-}
-#tip .tt { color: var(--ink2); font-size: 12px; margin-bottom: 4px; }
-#tip .row { display: flex; align-items: center; gap: 8px; line-height: 1.6; }
-#tip .row b { font-variant-numeric: tabular-nums; min-width: 46px; }
-#tip .row span.n { color: var(--ink2); }
-table.cmp { border-collapse: collapse; width: 100%; font-size: 14px; }
-table.cmp th, table.cmp td { padding: 8px 10px; border-bottom: 1px solid var(--grid); text-align: right; font-variant-numeric: tabular-nums; }
+.verdict { display: flex; gap: 10px; align-items: baseline; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.exnav { display: flex; align-items: center; gap: 14px; margin-top: 16px; color: var(--muted); font-size: 14px; flex-wrap: wrap; }
+.mix { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px 14px; align-items: center; }
+.mix .name { font-size: 15px; line-height: 1.2; }
+.mix .name small { display: block; color: var(--muted); font-size: 13px; }
+.mixbar { display: flex; gap: 2px; height: 28px; min-width: 0; }
+.mixbar div { border-radius: 4px; display: flex; align-items: center; padding-left: 7px; font-size: 13px; font-weight: 650; overflow: hidden; white-space: nowrap; min-width: 0; }
+.mixsep { grid-column: 1 / -1; height: 1px; background: var(--rule); margin: 4px 0; }
+table.cmp { border-collapse: collapse; width: 100%; font-size: 15px; }
+table.cmp th, table.cmp td { padding: 10px 12px; border-bottom: 1px solid var(--rule); text-align: right; font-variant-numeric: tabular-nums; }
 table.cmp th:first-child, table.cmp td:first-child { text-align: left; }
-table.cmp thead th { color: var(--ink2); font-weight: 600; font-size: 13px; }
+table.cmp thead th { color: var(--ink); font-weight: 650; vertical-align: bottom; }
+table.cmp thead th small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
 table.cmp td.win { font-weight: 700; }
-.defs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
-.defs div { font-size: 13px; color: var(--ink2); line-height: 1.4; }
-.defs b { color: var(--ink); display: flex; align-items: center; gap: 7px; margin-bottom: 2px; }
-footer { color: var(--muted); font-size: 12.5px; padding: 18px 0 30px; border-top: 1px solid var(--grid); margin-top: 18px; }
-kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--ink2); }
-@media (max-width: 960px) {
-  .grid2, .gridChart { grid-template-columns: 1fr; }
-  .tiles { grid-template-columns: 1fr 1fr; }
-  .defs { grid-template-columns: 1fr 1fr; }
+
+/* view 3 */
+.defs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.defs div { font-size: 14px; color: var(--ink2); line-height: 1.45; }
+.defs b { color: var(--ink); display: flex; align-items: center; gap: 8px; margin-bottom: 2px; font-weight: 650; }
+
+/* tooltip: the only raised surface, so it carries the only shadow */
+#tip {
+  position: fixed; z-index: 50; pointer-events: none; background: var(--panel); color: var(--ink);
+  border: 1px solid var(--edge); border-radius: 8px; padding: 8px 10px; font-size: 14px; min-width: 160px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.16); display: none; max-width: 340px;
 }
-@media (max-width: 560px) {
+#tip .tt { color: var(--ink2); font-size: 13px; margin-bottom: 4px; }
+#tip .row { display: flex; align-items: center; gap: 8px; line-height: 1.65; }
+#tip .row b { font-variant-numeric: tabular-nums; min-width: 48px; }
+#tip .row span { color: var(--ink2); }
+
+footer { color: var(--muted); font-size: 14px; padding: 20px 0 36px; border-top: 1px solid var(--rule); margin-top: 28px; }
+kbd { font: inherit; font-size: 13px; border: 1px solid var(--edge); border-radius: 4px; padding: 0 5px; color: var(--ink2); }
+
+/* three layout states: wide (two columns), medium (one column, readouts in a row), narrow (phone) */
+@media (max-width: 1080px) {
+  .withside { grid-template-columns: minmax(0, 1fr); }
+  .readouts { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .defs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
   .wrap { padding: 0 16px; }
-  h1 { font-size: 21px; }
-  h2 { font-size: 20px; }
-  .tile .tv { font-size: 26px; }
-  .slider input { width: 100%; }
-  .slider { width: 100%; flex-wrap: wrap; }
-  .mix { grid-template-columns: 1fr; gap: 4px; }
-  .mixsep { margin: 6px 0; }
-  .defs { grid-template-columns: 1fr; }
-  .top .authors { display: none; }
+  header { padding-top: 18px; }
+  .authors { display: none; }
+  .tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
+  .tabs button { padding: 0 2px; font-size: 14px; display: flex; flex-direction: column; justify-content: center; line-height: 1.2; }
+  .tabs .n { margin: 0; font-size: 12px; }
+  .tabs .long { display: none; }
+  .tabs .short { display: inline; }
+  main { padding-top: 20px; }
+  .panel { padding: 16px; }
+  .controls { gap: 12px 16px; }
+  .range input { width: 100%; }
+  .range { width: 100%; }
+  .range output { min-width: 0; }
+  .readouts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .ro { padding: 12px 14px; }
+  .ro .v { font-size: 26px; }
+  .ro.span2 { grid-column: 1 / -1; }
+  .takeaway { grid-template-columns: minmax(0, 1fr); }
+  .takeaway p { font-size: 16px; }
+  .flow.wide { display: none; }
+  .flow.narrow { display: block; max-width: 380px; margin: 0 auto; }
+  .mix { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .mixbar { margin-bottom: 8px; }
+  .defs { grid-template-columns: minmax(0, 1fr); }
+  .ex .q { font-size: 18px; }
+  table.cmp { font-size: 14px; }
+  table.cmp th, table.cmp td { padding: 9px 6px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
@@ -209,39 +257,45 @@ kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--border); border-
     <div>
       <h1>Cascade Shift Simulator</h1>
       <p class="sub">What happens to a small-model / large-model cascade when the questions it receives change</p>
-      <div class="authors">Sankalp Arya · Aditya Chetan Thakar · Abhyuday Gupta · Shaurya Jain</div>
+      <p class="authors">Sankalp Arya · Aditya Chetan Thakar · Abhyuday Gupta · Shaurya Jain</p>
     </div>
-    <button class="iconbtn" id="theme" type="button" aria-label="Switch light or dark theme">Dark theme</button>
+    <button class="btn" id="theme" type="button" style="white-space:nowrap">Dark theme</button>
   </div>
-  <nav class="tabs" role="tablist" aria-label="Views">
-    <button role="tab" id="tab1" aria-controls="p1" aria-selected="true"><span class="num">1</span>The cascade</button>
-    <button role="tab" id="tab2" aria-controls="p2" aria-selected="false"><span class="num">2</span>Watch it break</button>
-    <button role="tab" id="tab3" aria-controls="p3" aria-selected="false"><span class="num">3</span>Where the loss goes</button>
-    <button role="tab" id="tab4" aria-controls="p4" aria-selected="false"><span class="num">4</span>Fix it</button>
-    <button role="tab" id="tab5" aria-controls="p5" aria-selected="false"><span class="num">5</span>Live stream</button>
+  <nav aria-label="Views">
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab1" aria-controls="p1" aria-selected="true"><span class="n">1</span><span class="long">The cascade</span><span class="short">Cascade</span></button>
+      <button role="tab" id="tab2" aria-controls="p2" aria-selected="false" tabindex="-1"><span class="n">2</span><span class="long">Watch it break</span><span class="short">Break</span></button>
+      <button role="tab" id="tab3" aria-controls="p3" aria-selected="false" tabindex="-1"><span class="n">3</span><span class="long">Where the loss goes</span><span class="short">Loss</span></button>
+      <button role="tab" id="tab4" aria-controls="p4" aria-selected="false" tabindex="-1"><span class="n">4</span><span class="long">Fix it</span><span class="short">Fix</span></button>
+      <button role="tab" id="tab5" aria-controls="p5" aria-selected="false" tabindex="-1"><span class="n">5</span><span class="long">Live stream</span><span class="short">Stream</span></button>
+    </div>
   </nav>
 </header>
 
 <main>
-<!-- 1 ─────────────────────────────────────────────────────────── -->
-<section id="p1" role="tabpanel" aria-labelledby="tab1">
+<div class="state" id="state" role="status"><h2>Loading the results</h2>Drawing the charts from the results stored in this page.</div>
+<noscript><div class="state error"><h2>The simulator needs JavaScript</h2>Turn JavaScript on to use it. The same results are in the
+  final report, <code>docs/final_report.pdf</code> (Figs. 2 to 5 and Table V).</div></noscript>
+
+<!-- 1 · the cascade -->
+<section id="p1" role="tabpanel" aria-labelledby="tab1" hidden>
   <h2>A cheap model answers; a probe decides when to call the expensive one</h2>
   <p class="lede">Every question goes to the small model first. A probe reads the small model's hidden state and
     gives an escalation score; above the threshold, the question goes to the large model instead, at a price.</p>
-  <div class="card" style="margin-bottom:18px">
-    <svg class="flow" viewBox="0 0 1000 190" role="img" aria-label="Cascade: question, small model, probe score, threshold, then keep the small answer or ask the large model">
+  <div class="panel">
+    <svg class="flow wide" viewBox="0 0 1000 190" role="img" aria-label="Cascade: a question goes to the small model; a probe reads its hidden state and scores it; below the threshold the small answer is kept, above it the large model is asked at a price">
       <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--ink2)"/></marker></defs>
-      <rect class="box" x="6" y="62" width="130" height="66" rx="10"/>
+      <rect class="box" x="6" y="62" width="130" height="66" rx="8"/>
       <text class="t1" x="71" y="92" text-anchor="middle">Question</text>
       <text class="t2" x="71" y="112" text-anchor="middle">from users</text>
       <path class="arrow" d="M136 95 H170" marker-end="url(#ah)"/>
-      <rect class="box" x="172" y="62" width="186" height="66" rx="10"/>
+      <rect class="box" x="172" y="62" width="186" height="66" rx="8"/>
       <text class="t1" x="265" y="92" text-anchor="middle">Small model answers</text>
       <text class="t2" x="265" y="112" text-anchor="middle">Qwen2.5-0.5B · cheap</text>
       <path class="arrow" d="M358 95 H392" marker-end="url(#ah)"/>
-      <rect class="box accent" x="394" y="62" width="206" height="66" rx="10"/>
+      <rect class="box probe" x="394" y="62" width="206" height="66" rx="8"/>
       <text class="t1" x="497" y="92" text-anchor="middle">Probe reads hidden state</text>
-      <text class="t2" x="497" y="112" text-anchor="middle">→ escalation score</text>
+      <text class="t2" x="497" y="112" text-anchor="middle">gives an escalation score</text>
       <path class="arrow" d="M600 95 H634" marker-end="url(#ah)"/>
       <path class="box" d="M706 50 L776 95 L706 140 L636 95 Z"/>
       <text class="t1" x="706" y="91" text-anchor="middle">score above</text>
@@ -250,166 +304,218 @@ kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--border); border-
       <path class="arrow" d="M741 118 L741 150 H792" marker-end="url(#ah)"/>
       <text class="t2" x="750" y="62">no</text>
       <text class="t2" x="750" y="138">yes</text>
-      <rect class="box" x="794" y="8" width="200" height="64" rx="10"/>
+      <rect class="box" x="794" y="8" width="200" height="64" rx="8"/>
       <text class="t1" x="894" y="36" text-anchor="middle">Keep the small answer</text>
       <text class="t2" x="894" y="56" text-anchor="middle">no extra cost</text>
-      <rect class="box" x="794" y="118" width="200" height="64" rx="10"/>
+      <rect class="box" x="794" y="118" width="200" height="64" rx="8"/>
       <text class="t1" x="894" y="146" text-anchor="middle">Ask the large model</text>
       <text class="t2" x="894" y="166" text-anchor="middle">Qwen2.5-7B · costs λ</text>
     </svg>
+    <svg class="flow narrow" viewBox="0 0 340 452" role="img" aria-label="Cascade: a question goes to the small model; a probe reads its hidden state and scores it; below the threshold the small answer is kept, above it the large model is asked at a price">
+      <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--ink2)"/></marker></defs>
+      <rect class="box" x="40" y="4" width="260" height="58" rx="8"/>
+      <text class="t1" x="170" y="29" text-anchor="middle">Question</text>
+      <text class="t2" x="170" y="48" text-anchor="middle">from users</text>
+      <path class="arrow" d="M170 62 V84" marker-end="url(#ah2)"/>
+      <rect class="box" x="40" y="86" width="260" height="58" rx="8"/>
+      <text class="t1" x="170" y="111" text-anchor="middle">Small model answers</text>
+      <text class="t2" x="170" y="130" text-anchor="middle">Qwen2.5-0.5B · cheap</text>
+      <path class="arrow" d="M170 144 V166" marker-end="url(#ah2)"/>
+      <rect class="box probe" x="40" y="168" width="260" height="58" rx="8"/>
+      <text class="t1" x="170" y="193" text-anchor="middle">Probe reads hidden state</text>
+      <text class="t2" x="170" y="212" text-anchor="middle">gives an escalation score</text>
+      <path class="arrow" d="M170 226 V246" marker-end="url(#ah2)"/>
+      <path class="box" d="M170 248 L246 290 L170 332 L94 290 Z"/>
+      <text class="t1" x="170" y="286" text-anchor="middle">score above</text>
+      <text class="t1" x="170" y="304" text-anchor="middle">threshold?</text>
+      <path class="arrow" d="M132 311 L84 372" marker-end="url(#ah2)"/>
+      <path class="arrow" d="M208 311 L256 372" marker-end="url(#ah2)"/>
+      <text class="t2" x="92" y="340" text-anchor="end">no</text>
+      <text class="t2" x="248" y="340">yes</text>
+      <rect class="box" x="2" y="374" width="162" height="74" rx="8"/>
+      <text class="t1" x="83" y="400" text-anchor="middle">Keep the</text>
+      <text class="t1" x="83" y="418" text-anchor="middle">small answer</text>
+      <text class="t2" x="83" y="437" text-anchor="middle">no extra cost</text>
+      <rect class="box" x="176" y="374" width="162" height="74" rx="8"/>
+      <text class="t1" x="257" y="400" text-anchor="middle">Ask the</text>
+      <text class="t1" x="257" y="418" text-anchor="middle">large model</text>
+      <text class="t2" x="257" y="437" text-anchor="middle">Qwen2.5-7B · costs λ</text>
+    </svg>
   </div>
 
-  <div class="grid2">
-    <div class="card ex" id="exCard">
+  <div class="cols">
+    <div class="panel ex">
       <h3>Real questions from the test set</h3>
-      <div class="chips" id="exChips" role="group" aria-label="Choose what escalation would do"></div>
-      <p class="q" id="exQ"></p>
+      <div class="bank" id="exChips" role="group" aria-label="Show a question where escalation would have this outcome"></div>
+      <p class="q" id="exQ" aria-live="polite"></p>
       <dl>
         <dt>Correct answer</dt><dd id="exGold"></dd>
         <dt>Small model</dt><dd id="exSmall"></dd>
         <dt>Large model</dt><dd id="exLarge"></dd>
       </dl>
       <div class="verdict" id="exVerdict"></div>
-      <div class="exnav"><button class="play secondary" id="exNext" type="button">Another example</button><span id="exCount"></span></div>
+      <div class="exnav"><button class="btn" id="exNext" type="button">Another example</button><span id="exCount"></span></div>
     </div>
-    <div class="card">
-      <h3>Only one kind of question is worth escalating</h3>
+    <div class="panel">
+      <h3>What would escalation do, question by question?</h3>
       <div class="legend" id="mixLegend"></div>
       <div class="mix" id="mix"></div>
-      <p class="note">Share of test questions in each outcome, by dataset. Escalation only pays on the blue part:
-        a probe that merely spots the small model's mistakes also escalates the orange part, where both models
-        are wrong. After a shift, that part grows.</p>
+      <p class="note">Share of test questions in each outcome, by dataset. Escalation only pays on the blue part. A probe
+        that merely spots the small model's mistakes also escalates the orange part, where both models are wrong, and
+        after a shift that part grows.</p>
     </div>
   </div>
 
-  <div class="card" style="margin-top:18px">
-    <h3>Finding 1 · A good error detector is not a good router</h3>
-    <table class="cmp" id="cmp"></table>
-    <p class="note">Source questions, before any shift (mean of five mixture seeds). AUROC: 0.5 = guessing, 1 = perfect.
-      Routing quality (NRQ): 0 = escalating at random, 1 = a perfect router, below 0 = worse than random.</p>
+  <div class="panel" style="margin-top:20px">
+    <h3>Two probes, before any shift</h3>
+    <div class="tablewrap"><table class="cmp" id="cmp"></table></div>
+    <p class="note">Source questions (mean of five mixture seeds). AUROC: 0.5 is guessing, 1 is perfect. Routing quality
+      (NRQ): 0 is escalating at random, 1 is a perfect router, below 0 is worse than random.</p>
   </div>
+  <div class="takeaway"><span class="tk">Result 1</span><p id="t1Take"></p></div>
 </section>
 
-<!-- 2 ─────────────────────────────────────────────────────────── -->
+<!-- 2 · watch it break -->
 <section id="p2" role="tabpanel" aria-labelledby="tab2" hidden>
   <h2>Mix in new questions and watch the routing curve fall</h2>
-  <p class="lede">The routing curve shows the cascade's accuracy for every escalation rate. The threshold was tuned
-    on the old questions; drag the slider to replace more and more of them with new ones.</p>
+  <p class="lede">The routing curve shows the cascade's accuracy for every escalation rate. The threshold was tuned on
+    the old questions; drag the slider to replace more and more of them with new ones.</p>
   <div class="controls">
-    <div class="control"><span class="lab">New questions from</span><div class="seg" id="t2Target"></div></div>
-    <div class="control"><span class="lab">Probe</span><div class="seg" id="t2Router"></div></div>
-  </div>
-  <div class="controls">
-    <div class="control slider">
-      <span class="lab">Shift severity</span>
-      <input type="range" id="t2Alpha" min="0" max="10" step="1" value="4" aria-label="Share of new questions">
-      <output id="t2AlphaOut" for="t2Alpha"></output>
-      <button class="play" id="t2Play" type="button">▶ Play</button>
+    <div class="control"><span class="lab" id="t2TargetLab">New questions from</span><div class="bank" id="t2Target" role="group" aria-labelledby="t2TargetLab"></div></div>
+    <div class="control"><span class="lab" id="t2RouterLab">Probe</span><div class="bank" id="t2Router" role="group" aria-labelledby="t2RouterLab"></div></div>
+    <div class="control">
+      <label class="lab" for="t2Alpha">Shift severity</label>
+      <div class="range">
+        <input type="range" id="t2Alpha" min="0" max="10" step="1" value="4" aria-describedby="t2AlphaOut">
+        <output id="t2AlphaOut" for="t2Alpha"></output>
+        <button class="btn primary" id="t2Play" type="button">Play</button>
+      </div>
     </div>
   </div>
-  <div class="gridChart">
-    <div class="card">
+  <div class="withside">
+    <div class="panel">
+      <h3>How accurate is the cascade at each escalation rate?</h3>
       <div class="legend" id="t2Legend"></div>
       <div class="chartbox" id="t2Chart"></div>
-      <p class="note">Curves: mixture seed 0. The dotted line through the best point has slope λ = 0.2: every point on
-        it has the same utility, so the vertical gap down to the old threshold's point is the regret.</p>
+      <p class="note">Curves: mixture seed 0; numbers on the right: mean of five seeds. The dotted line through the best
+        point has slope λ = 0.2, so every point on it has the same utility; the vertical gap down to the old threshold
+        is the regret.</p>
     </div>
-    <div class="tiles" id="t2Tiles"></div>
+    <div class="readouts" id="t2Read"></div>
   </div>
-  <div class="callout" id="t2Callout"></div>
-  <details><summary>All severities for this dataset and probe</summary><table class="num" id="t2Table"></table></details>
+  <div class="takeaway"><span class="tk">Result 2</span><p id="t2Take"></p></div>
+  <details><summary>Every severity for this dataset and probe</summary><div class="tablewrap"><table class="num" id="t2Table"></table></div></details>
 </section>
 
-<!-- 3 ─────────────────────────────────────────────────────────── -->
+<!-- 3 · where the loss goes -->
 <section id="p3" role="tabpanel" aria-labelledby="tab3" hidden>
   <h2>Where the lost value goes, split exactly into four parts</h2>
-  <p class="lede">At full shift, the cascade loses utility. An exact identity splits that loss into four terms. Only the
-    last three can be changed by routing, and the threshold is the one you can fix without new models.</p>
+  <p class="lede">At full shift the cascade loses utility. An exact identity splits that loss into four terms. Only the last
+    three can be changed by routing, and the threshold is the one you can fix without new models.</p>
   <div class="controls">
-    <div class="control"><span class="lab">Price of one escalation, λ (in correct answers)</span><div class="seg" id="t3Lam"></div></div>
+    <div class="control"><span class="lab" id="t3LamLab">Price of one escalation, λ (in correct answers)</span><div class="bank" id="t3Lam" role="group" aria-labelledby="t3LamLab"></div></div>
   </div>
-  <div class="card">
+  <div class="panel">
+    <h3>Utility lost at full shift, and the share that sits in the threshold</h3>
     <div class="legend" id="t3Legend"></div>
     <div class="chartbox" id="t3Chart"></div>
     <div class="defs">
-      <div><b><span class="sw" style="background:var(--s1)"></span>Capability</b>Both models know less about the new questions. No router can fix this.</div>
-      <div><b><span class="sw" style="background:var(--s2)"></span>Headroom</b>Escalating can win less, because the large model fixes fewer mistakes.</div>
-      <div><b><span class="sw" style="background:var(--s3)"></span>Routing efficiency</b>The probe ranks the new questions less well.</div>
-      <div><b><span class="sw" style="background:var(--s4)"></span>Threshold transport</b>The old threshold sits in the wrong place. Fixable with a few labels.</div>
+      <div><b><span class="sw" style="background:var(--g1)"></span>Capability</b>Both models know less about the new questions. No router can fix this.</div>
+      <div><b><span class="sw" style="background:var(--g2)"></span>Headroom</b>Escalating can win less, because the large model fixes fewer mistakes.</div>
+      <div><b><span class="sw" style="background:var(--orange)"></span>Routing efficiency</b>The probe ranks the new questions less well.</div>
+      <div><b><span class="sw" style="background:var(--blue)"></span>Threshold transport</b>The old threshold sits in the wrong place. Fixable with a few labels.</div>
     </div>
-    <p class="note">Benefit probe, all new questions (α = 1), mean of five mixture seeds; PopQA bands balanced by question type.
-      The four terms add up exactly to the total loss.</p>
+    <p class="note">Benefit probe, all new questions (α = 1), mean of five mixture seeds; PopQA bands balanced by question
+      type. The four terms add up exactly to the total loss.</p>
+    <details><summary>The numbers behind the bars</summary><div class="tablewrap"><table class="num" id="t3Table"></table></div></details>
   </div>
-  <div class="callout" id="t3Callout"></div>
+  <div class="takeaway"><span class="tk">Result 3</span><p id="t3Take"></p></div>
 </section>
 
-<!-- 4 ─────────────────────────────────────────────────────────── -->
+<!-- 4 · fix it -->
 <section id="p4" role="tabpanel" aria-labelledby="tab4" hidden>
   <h2>Repair the threshold with a handful of labelled questions</h2>
   <p class="lede">Recovery is the share of the threshold loss won back: 100% means as good as the best threshold for the
     new traffic. Move the label budget and compare the fixes.</p>
   <div class="controls">
-    <div class="control"><span class="lab">New questions from</span><div class="seg" id="t4Target"></div></div>
-    <div class="control"><span class="lab">Severity</span><div class="seg" id="t4Alpha"></div></div>
-  </div>
-  <div class="controls">
-    <div class="control slider">
-      <span class="lab">Labelled new questions</span>
-      <input type="range" id="t4K" min="0" max="6" step="1" value="1" aria-label="Label budget">
-      <output id="t4KOut" for="t4K"></output>
+    <div class="control"><span class="lab" id="t4TargetLab">New questions from</span><div class="bank" id="t4Target" role="group" aria-labelledby="t4TargetLab"></div></div>
+    <div class="control"><span class="lab" id="t4AlphaLab">Severity</span><div class="bank" id="t4Alpha" role="group" aria-labelledby="t4AlphaLab"></div></div>
+    <div class="control">
+      <label class="lab" for="t4K">Labelled new questions</label>
+      <div class="range">
+        <input type="range" id="t4K" min="0" max="6" step="1" value="1" aria-describedby="t4KOut">
+        <output id="t4KOut" for="t4K"></output>
+      </div>
     </div>
   </div>
-  <div class="gridChart">
-    <div class="card">
+  <div class="withside">
+    <div class="panel">
+      <h3>How much of the threshold loss does each fix win back?</h3>
       <div class="legend" id="t4Legend"></div>
       <div class="chartbox" id="t4Chart"></div>
       <p class="note">Benefit probe. Mean over five mixture seeds × 20 random label draws; probe retraining: seed 0, five draws.</p>
+      <details><summary>The numbers behind the lines</summary><div class="tablewrap"><table class="num" id="t4Table"></table></div></details>
     </div>
-    <div class="tiles" id="t4Tiles"></div>
+    <div class="readouts" id="t4Read"></div>
   </div>
-  <div class="callout" id="t4Callout"></div>
+  <div class="takeaway"><span class="tk">Result 4</span><p id="t4Take"></p></div>
 </section>
 
-<!-- 5 ─────────────────────────────────────────────────────────── -->
+<!-- 5 · live stream -->
 <section id="p5" role="tabpanel" aria-labelledby="tab5" hidden>
   <h2>In deployment: when should you pay for new labels?</h2>
   <p class="lede">Questions arrive one at a time and the traffic shifts partway through. Each policy decides when to buy
     labels and re-tune the threshold. Regret adds up the utility lost against the best threshold at every step.</p>
   <div class="controls">
-    <div class="control"><span class="lab">Shift</span><div class="seg" id="t5Fam"></div></div>
-    <div class="control"><span class="lab">How it arrives</span><div class="seg" id="t5Sch"></div></div>
-    <button class="play" id="t5Play" type="button">▶ Play stream</button>
+    <div class="control"><span class="lab" id="t5FamLab">Shift</span><div class="bank" id="t5Fam" role="group" aria-labelledby="t5FamLab"></div></div>
+    <div class="control"><span class="lab" id="t5SchLab">How it arrives</span><div class="bank" id="t5Sch" role="group" aria-labelledby="t5SchLab"></div></div>
+    <div class="control"><span class="lab" aria-hidden="true">&nbsp;</span><button class="btn primary" id="t5Play" type="button">Play stream</button></div>
   </div>
-  <div class="card">
+  <div class="panel">
+    <h3>How much regret does each policy build up over the stream?</h3>
     <div class="legend" id="t5Legend"></div>
     <div class="chartbox" id="t5Chart"></div>
-    <table class="num" id="t5Table"></table>
+    <div class="tablewrap"><table class="num" id="t5Table"></table></div>
     <p class="note">Mean over 20 stream orders and the confirmatory targets (domain: NQ-Open and HotpotQA; popularity: PopQA
-      T1–T3), threshold re-tuned on the new labels. The band at the top shows the share of new questions at each point.</p>
+      T1 to T3), threshold re-tuned on the new labels. The band at the top shows the share of new questions at each point.</p>
   </div>
-  <div class="callout" id="t5Callout"></div>
+  <div class="takeaway"><span class="tk">In deployment</span><p id="t5Take"></p></div>
 </section>
 </main>
 
 <footer>
   Every number is computed from the committed analysis outputs in <code>results/</code> by <code>scripts/build_simulator.py</code>.
-  Main pair Qwen2.5-0.5B → Qwen2.5-7B; price λ = 0.2 unless stated. Keys: <kbd>1</kbd>–<kbd>5</kbd> switch views, <kbd>P</kbd> plays.
+  Main pair Qwen2.5-0.5B → Qwen2.5-7B; price λ = 0.2 unless stated. Keys: <kbd>1</kbd> to <kbd>5</kbd> switch views,
+  <kbd>P</kbd> plays or pauses the animation on views 2 and 5.
 </footer>
 </div>
-<div id="tip" role="status" aria-live="polite"></div>
+<div id="tip" aria-hidden="true"></div>
 
 <script>
 const D = /*__DATA__*/null;
-const NS = "http://www.w3.org/2000/svg";
+(function () {
 const $ = (s) => document.querySelector(s);
+const OK = !!(D && D.curves && D.points && D.routers && D.decomp && D.recovery && D.streams && D.shares && D.examples && D.targets);
+if (!OK) {
+  const st = $("#state");
+  st.classList.add("error");
+  st.setAttribute("role", "alert");
+  st.innerHTML = "<h2>No results in this page</h2>This copy of the simulator has no data inside it (it may be the unbuilt template). "
+    + "Rebuild it from the analysis outputs with <code>python scripts/build_simulator.py</code>, then open <code>demo/simulator.html</code>.";
+  document.querySelectorAll("[role=tab]").forEach((b) => { b.disabled = true; });
+  return;
+}
+
+const NS = "http://www.w3.org/2000/svg";
 const LAM = D.lam;
 const ALPHAS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const RGRID = Array.from({ length: 101 }, (_, i) => i / 100);
 const TKEYS = Object.keys(D.targets);
-const COL = { benefit: "var(--s1)", correctness: "var(--s2)" };
+const COL = { benefit: "var(--blue)", correctness: "var(--orange)" };
 const RNAME = { benefit: "Benefit probe", correctness: "Correctness probe" };
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* ── small helpers ─────────────────────────────────────────── */
+/* helpers */
 function svgEl(tag, attrs, parent, style) {
   const e = document.createElementNS(NS, tag);
   for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
@@ -433,19 +539,26 @@ function h(tag, props, parent) {
   return e;
 }
 const minus = (s) => String(s).replace(/^-/, "−");
-const fx = (v, d = 3) => (v == null ? "–" : minus(v.toFixed(d)));
-const pct = (v, d = 0) => (v == null ? "–" : minus((v * 100).toFixed(d)) + "%");
+const fx = (v, d = 3) => (v == null ? "n/a" : minus(v.toFixed(d)));
+const pct = (v, d = 0) => (v == null ? "n/a" : minus((v * 100).toFixed(d)) + "%");
 const signed = (v, d = 3) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d);
 const fmtInt = (v) => Math.round(v).toLocaleString("en-US");
 
-function segmented(host, options, get, set) {
-  host.textContent = "";
-  host.setAttribute("role", "radiogroup");
-  for (const [value, label] of options) {
-    const b = h("button", { type: "button", role: "radio", text: label }, host);
-    b.setAttribute("aria-checked", String(get() === value));
-    b.addEventListener("click", () => { set(value); segmented(host, options, get, set); });
+// a bank of toggle buttons; rebuilt only when its options change, so keyboard focus stays put
+function bank(host, options, get, set) {
+  const key = JSON.stringify(options);
+  if (host.dataset.key !== key) {
+    host.textContent = "";
+    host.dataset.key = key;
+    for (const [value, label, swatch] of options) {
+      const b = h("button", { type: "button", class: "btn" }, host);
+      if (swatch) h("i", { class: "sw", style: { background: swatch }, "aria-hidden": "true" }, b);
+      b.appendChild(document.createTextNode(label));
+      b.dataset.value = JSON.stringify(value);
+      b.addEventListener("click", () => set(value));
+    }
   }
+  for (const b of host.children) b.setAttribute("aria-pressed", String(JSON.stringify(get()) === b.dataset.value));
 }
 function legend(host, items) {
   host.textContent = "";
@@ -456,21 +569,43 @@ function legend(host, items) {
     s.appendChild(document.createTextNode(it.name));
   }
 }
-function tile(host, label, value, detail, hero) {
-  const t = h("div", { class: "tile" + (hero ? " hero" : "") }, host);
-  h("div", { class: "tl", text: label }, t);
-  h("div", { class: "tv", text: value }, t);
-  if (detail) h("div", { class: "td", text: detail }, t);
+// readouts: up to two key numbers, then a compact list of the supporting ones
+function readouts(host, main, rest) {
+  host.textContent = "";
+  for (const r of main) {
+    const t = h("div", { class: "ro" + (r.key ? " hero" : "") }, host);
+    h("div", { class: "l", text: r.label }, t);
+    h("div", { class: "v", text: r.value }, t);
+    if (r.detail) h("div", { class: "d", text: r.detail }, t);
+  }
+  if (rest.length) {
+    const t = h("div", { class: "ro span2" }, host), dl = h("dl", {}, t);
+    for (const r of rest) {
+      h("dt", { text: r.label }, dl);
+      const dd = h("dd", { text: r.value }, dl);
+      if (r.detail) h("small", { text: r.detail }, dd);
+    }
+  }
 }
-function setRich(host, parts) { // parts: strings, or [text] for bold
+function setRich(host, parts) { // strings, or [text] for bold
   host.textContent = "";
   for (const p of parts) {
     if (Array.isArray(p)) h("b", { text: p[0] }, host);
     else host.appendChild(document.createTextNode(p));
   }
 }
+function table(host, head, rows) {
+  host.textContent = "";
+  const hr = h("tr", {}, h("thead", {}, host));
+  for (const s of head) h("th", { text: s, scope: "col" }, hr);
+  const tb = h("tbody", {}, host);
+  for (const r of rows) {
+    const tr = h("tr", {}, tb);
+    r.forEach((v, i) => h(i ? "td" : "th", i ? { text: v } : { text: v, scope: "row", style: { fontWeight: "400", color: "var(--ink)" } }, tr));
+  }
+}
 
-/* ── tooltip ───────────────────────────────────────────────── */
+/* tooltip */
 const tip = $("#tip");
 function showTip(cx, cy, title, rows) {
   tip.textContent = "";
@@ -479,7 +614,7 @@ function showTip(cx, cy, title, rows) {
     const row = h("div", { class: "row" }, tip);
     if (r.color) h("i", { class: r.bar ? "sw" : "key" + (r.dash ? " " + r.dash : ""), style: r.bar ? { background: r.color } : { borderTopColor: r.color } }, row);
     h("b", { text: r.value }, row);
-    h("span", { class: "n", text: r.name }, row);
+    h("span", { text: r.name }, row);
   }
   tip.style.display = "block";
   const w = tip.offsetWidth, hh = tip.offsetHeight;
@@ -491,12 +626,12 @@ function showTip(cx, cy, title, rows) {
 }
 function hideTip() { tip.style.display = "none"; }
 
-/* ── line chart ────────────────────────────────────────────── */
+/* line chart */
 function lineChart(host, c) {
   host.textContent = "";
-  const full = c.w || 760, W = Math.max(360, Math.min(full, host.clientWidth || full));
+  const full = c.w || 760, W = Math.max(340, Math.min(full, host.clientWidth || full));
   const H = Math.max(300, Math.round((c.h || 430) * Math.min(1, (W / full) * 1.35)));
-  const m = Object.assign({ t: 18, r: 22, b: 54, l: 62 }, c.m || {});
+  const m = Object.assign({ t: 18, r: 22, b: 56, l: W < 520 ? 72 : 62 }, c.m || {});
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": c.aria || "" }, host);
   const lx = (v) => (c.x.log ? Math.log10(v) : v);
@@ -508,9 +643,10 @@ function lineChart(host, c) {
     svgText(svg, m.l - 9, sy(t) + 4, c.y.fmt(t), "tick", { "text-anchor": "end" });
   }
   svgEl("line", { x1: m.l, x2: m.l + iw, y1: sy(c.y.min), y2: sy(c.y.min), class: "base" }, svg);
-  for (const t of c.x.ticks) svgText(svg, sx(t), m.t + ih + 20, c.x.fmt(t), "tick", { "text-anchor": "middle" });
+  const xt = W < 520 && c.x.ticks.length > 6 ? c.x.ticks.filter((_, i) => i % 2 === 0) : c.x.ticks;
+  for (const t of xt) svgText(svg, sx(t), m.t + ih + 20, c.x.fmt(t), "tick", { "text-anchor": "middle" });
   svgText(svg, m.l + iw / 2, H - 10, c.x.label, "axt", { "text-anchor": "middle" });
-  svgText(svg, 16, m.t + ih / 2, c.y.label, "axt", { "text-anchor": "middle", transform: `rotate(-90 16 ${m.t + ih / 2})` });
+  svgText(svg, 14, m.t + ih / 2, c.y.label, "axt", { "text-anchor": "middle", transform: `rotate(-90 14 ${m.t + ih / 2})` });
   const geo = { W, H, m, iw, ih, svg };
   if (c.under) c.under(svg, sx, sy, geo);
   for (const s of c.series) {
@@ -544,12 +680,16 @@ function lineChart(host, c) {
   return { svg, sx, sy, geo };
 }
 function dot(svg, x, y, color, hollow, r = 6) {
-  svgEl("circle", { cx: x, cy: y, r: r + 2 }, svg, { fill: "var(--surface)" });
+  svgEl("circle", { cx: x, cy: y, r: r + 2 }, svg, { fill: "var(--panel)" });
   svgEl("circle", { cx: x, cy: y, r: hollow ? r - 1 : r }, svg, hollow
-    ? { fill: "var(--surface)", stroke: color, strokeWidth: 2.5 } : { fill: color });
+    ? { fill: "var(--panel)", stroke: color, strokeWidth: 2.5 } : { fill: color });
+}
+function empty(host, text) {
+  host.textContent = "";
+  h("p", { class: "note", text, role: "status" }, host);
 }
 
-/* ── state ─────────────────────────────────────────────────── */
+/* state */
 const S = {
   tab: 1,
   ex: { cls: "01", i: 0 },
@@ -560,40 +700,35 @@ const S = {
 };
 const TARGET_OPTS = TKEYS.map((k) => [k, D.targets[k].label]);
 
-/* ── 1 · the cascade ───────────────────────────────────────── */
+/* 1 · the cascade */
 const CLASSES = [
-  { key: "01", name: "Large model fixes it", short: "Escalation pays", color: "var(--s1)",
+  { key: "01", name: "Large model fixes it", color: "var(--blue)", on: "var(--on-blue)",
     verdict: "Escalating this question is worth the price: the large model turns a wrong answer into a right one." },
-  { key: "00", name: "Both wrong", short: "Escalation wasted", color: "var(--s2)",
+  { key: "00", name: "Both wrong", color: "var(--orange)", on: "var(--on-orange)",
     verdict: "Escalating this question wastes money: the large model is wrong too." },
-  { key: "11", name: "Both right", short: "Escalation wasted", color: "var(--s3)",
+  { key: "11", name: "Both right", color: "var(--g2)", on: "var(--on-g2)",
     verdict: "Escalating this question wastes money: the small model already had it right." },
-  { key: "10", name: "Large model breaks it", short: "Escalation hurts", color: "var(--s4)",
+  { key: "10", name: "Large model breaks it", color: "var(--g1)", on: "var(--on-g1)",
     verdict: "Escalating this question makes things worse: the large model replaces a right answer with a wrong one." },
 ];
 function renderExample() {
-  const chips = $("#exChips");
-  chips.textContent = "";
-  for (const c of CLASSES) {
-    const b = h("button", { type: "button", class: "chip", "aria-pressed": String(S.ex.cls === c.key) }, chips);
-    h("i", { class: "sw", style: { background: c.color } }, b);
-    b.appendChild(document.createTextNode(c.name));
-    b.addEventListener("click", () => { S.ex.cls = c.key; S.ex.i = 0; renderExample(); });
-  }
-  const list = D.examples[S.ex.cls], e = list[S.ex.i % list.length], cls = CLASSES.find((c) => c.key === S.ex.cls);
+  bank($("#exChips"), CLASSES.map((c) => [c.key, c.name, c.color]), () => S.ex.cls, (v) => { S.ex.cls = v; S.ex.i = 0; renderExample(); });
+  const list = D.examples[S.ex.cls] || [];
+  if (!list.length) { $("#exQ").textContent = "No example questions are stored for this outcome."; return; }
+  const e = list[S.ex.i % list.length], cls = CLASSES.find((c) => c.key === S.ex.cls);
   $("#exQ").textContent = e.q;
   $("#exGold").textContent = e.gold;
   const ans = (host, text, ok, model) => {
     host.textContent = "";
     host.appendChild(document.createTextNode(text));
     h("span", { class: "mark " + (ok ? "ok" : "no"), text: ok ? "✓ right" : "✗ wrong" }, host);
-    h("div", { class: "note", style: { marginTop: "0" }, text: model }, host);
+    h("span", { class: "m", text: model }, host);
   };
   ans($("#exSmall"), e.small, S.ex.cls[0] === "1", "Qwen2.5-0.5B");
   ans($("#exLarge"), e.large, S.ex.cls[1] === "1", "Qwen2.5-7B");
   const v = $("#exVerdict");
   v.textContent = "";
-  h("i", { class: "sw", style: { background: cls.color } }, v);
+  h("i", { class: "sw", style: { background: cls.color }, "aria-hidden": "true" }, v);
   h("span", { text: cls.verdict }, v);
   $("#exCount").textContent = `${(S.ex.i % list.length) + 1} of ${list.length} · TriviaQA test questions`;
 }
@@ -611,6 +746,7 @@ function renderMix() {
   for (const r of rows) {
     if (!r) { h("div", { class: "mixsep" }, host); continue; }
     const [key, name, note] = r, sh = D.shares[key];
+    if (!sh) continue;
     const n = h("div", { class: "name", text: name }, host);
     h("small", { text: note }, n);
     const bar = h("div", { class: "mixbar", role: "img",
@@ -618,7 +754,7 @@ function renderMix() {
     for (const c of CLASSES) {
       const v = sh[c.key];
       if (v <= 0) continue;
-      const seg = h("div", { style: { flex: `${v} 1 0`, background: c.color, color: `var(--on-s${CLASSES.indexOf(c) + 1})` } }, bar);
+      const seg = h("div", { style: { flex: `${v} 1 0`, background: c.color, color: c.on } }, bar);
       if (v >= 0.09) seg.textContent = pct(v);
       seg.addEventListener("pointermove", (e) => showTip(e.clientX, e.clientY, `${name} · ${fmtInt(sh.n)} questions`,
         [{ color: c.color, bar: true, value: pct(v, 1), name: c.name }]));
@@ -630,27 +766,31 @@ function renderCmp() {
   const t = $("#cmp"), R = D.routers;
   t.textContent = "";
   const hr = h("tr", {}, h("thead", {}, t));
-  h("th", {}, hr);
+  h("th", { scope: "col", text: "" }, hr);
   for (const [name, what] of [["Correctness probe", "trained to spot the small model's mistakes"], ["Benefit probe", "trained to predict whether escalating helps"]]) {
-    const th = h("th", { text: name }, hr);
-    h("div", { text: what, style: { fontWeight: "400", color: "var(--muted)", fontSize: "12px" } }, th);
+    const th = h("th", { text: name, scope: "col" }, hr);
+    h("small", { text: what }, th);
   }
   const body = h("tbody", {}, t);
   const rows = [
-    ["Spots small-model mistakes (AUROC, TriviaQA)", R.A.correctness.auroc_err, R.A.benefit.auroc_err, 2],
-    ["Predicts “escalation helps” (AUROC, TriviaQA)", R.A.correctness.auroc_helps, R.A.benefit.auroc_helps, 2],
-    ["Routing quality, TriviaQA (NRQ)", R.A.correctness.nrq, R.A.benefit.nrq, 2],
-    ["Routing quality, PopQA (NRQ)", R.B.correctness.nrq, R.B.benefit.nrq, 2],
+    ["Spots small-model mistakes (AUROC, TriviaQA)", R.A.correctness.auroc_err, R.A.benefit.auroc_err],
+    ["Predicts “escalation helps” (AUROC, TriviaQA)", R.A.correctness.auroc_helps, R.A.benefit.auroc_helps],
+    ["Routing quality, TriviaQA (NRQ)", R.A.correctness.nrq, R.A.benefit.nrq],
+    ["Routing quality, PopQA (NRQ)", R.B.correctness.nrq, R.B.benefit.nrq],
   ];
-  for (const [name, a, b, d] of rows) {
+  for (const [name, a, b] of rows) {
     const tr = h("tr", {}, body);
-    h("td", { text: name }, tr);
-    h("td", { text: fx(a, d), class: a > b ? "win" : "" }, tr);
-    h("td", { text: fx(b, d), class: b > a ? "win" : "" }, tr);
+    h("th", { text: name, scope: "row", style: { fontWeight: "400" } }, tr);
+    h("td", { text: fx(a, 2), class: a > b ? "win" : "" }, tr);
+    h("td", { text: fx(b, 2), class: b > a ? "win" : "" }, tr);
   }
+  setRich($("#t1Take"), ["A good error detector is not a good router. The correctness probe spots the small model's mistakes best (AUROC ",
+    [fx(R.A.correctness.auroc_err, 2)], ") yet routes ", [R.A.correctness.nrq < 0.05 ? "no better than random" : "poorly"], " (NRQ ", fx(R.A.correctness.nrq, 2),
+    "), because about half of those mistakes are ones the large model makes too. The benefit probe, trained on both models' outcomes, routes well: NRQ ",
+    [fx(R.A.benefit.nrq, 2)], " on TriviaQA and ", [fx(R.B.benefit.nrq, 2)], " on PopQA."]);
 }
 
-/* ── 2 · watch it break ────────────────────────────────────── */
+/* 2 · watch it break */
 function bestPoint(acc) {
   let bi = 0, bu = -Infinity;
   acc.forEach((a, i) => { const u = a - LAM * RGRID[i]; if (u > bu + 1e-12) { bu = u; bi = i; } });
@@ -658,39 +798,41 @@ function bestPoint(acc) {
 }
 function renderT2() {
   const { target, router, sev } = S.t2, a = ALPHAS[sev];
-  segmented($("#t2Target"), TARGET_OPTS, () => S.t2.target, (v) => { S.t2.target = v; renderT2(); });
-  segmented($("#t2Router"), [["benefit", "Benefit probe"], ["correctness", "Correctness probe"]], () => S.t2.router, (v) => { S.t2.router = v; renderT2(); });
+  bank($("#t2Target"), TARGET_OPTS, () => S.t2.target, (v) => { S.t2.target = v; renderT2(); });
+  bank($("#t2Router"), [["benefit", "Benefit probe"], ["correctness", "Correctness probe"]], () => S.t2.router, (v) => { S.t2.router = v; renderT2(); });
   $("#t2Alpha").value = sev;
+  $("#t2Alpha").setAttribute("aria-valuetext", `${Math.round(a * 100)}% new questions`);
   $("#t2AlphaOut").textContent = `${Math.round(a * 100)}% new questions`;
-  const C = D.curves[target], cur = C[sev], src = C[0], P = D.points[target][router], p = P[sev], p0 = P[0];
+  const C = D.curves[target], P = D.points[target] && D.points[target][router];
+  if (!C || !P) { empty($("#t2Chart"), "No routing curves are stored for this dataset and probe."); return; }
+  const cur = C[sev], src = C[0], p = P[sev], p0 = P[0];
   let ymax = 0;
   for (const row of C) ymax = Math.max(ymax, ...row.oracle, ...row[router]);
   ymax = Math.min(1, Math.ceil(ymax * 10 + 0.3) / 10);
   const color = COL[router];
   const series = [
-    { pts: RGRID.map((r, i) => [r, cur.oracle[i]]), color: "var(--muted)", width: 1.5 },
-    { pts: RGRID.map((r, i) => [r, cur.random[i]]), color: "var(--muted)", width: 1.5, dash: "dot" },
+    { pts: RGRID.map((r, i) => [r, cur.oracle[i]]), color: "var(--g2)", width: 1.5 },
+    { pts: RGRID.map((r, i) => [r, cur.random[i]]), color: "var(--g2)", width: 1.75, dash: "dot" },
   ];
-  if (sev > 0) series.push({ pts: RGRID.map((r, i) => [r, src[router][i]]), color, dash: "dash", width: 2, opacity: 0.7 });
-  series.push({ pts: RGRID.map((r, i) => [r, cur[router][i]]), color, width: 2.5 });
+  if (sev > 0) series.push({ pts: RGRID.map((r, i) => [r, src[router][i]]), color, dash: "dash", width: 2, opacity: 0.75 });
+  series.push({ pts: RGRID.map((r, i) => [r, cur[router][i]]), color, width: 2.75 });
   const best = bestPoint(cur[router]);
   legend($("#t2Legend"), [
     { color, name: `${RNAME[router]}, ${Math.round(a * 100)}% new questions` },
     ...(sev > 0 ? [{ color, dash: "dash", name: "Before the shift (0%)" }] : []),
-    { color: "var(--muted)", name: "Perfect router" },
-    { color: "var(--muted)", dash: "dot", name: "Random escalation" },
+    { color: "var(--g2)", name: "Perfect router" },
+    { color: "var(--g2)", dash: "dot", name: "Random escalation" },
   ]);
   lineChart($("#t2Chart"), {
-    aria: `Routing curve for ${RNAME[router]} with ${Math.round(a * 100)}% questions from ${D.targets[target].label}`,
+    aria: `Routing curve for the ${RNAME[router].toLowerCase()} with ${Math.round(a * 100)}% questions from ${D.targets[target].label}`,
     x: { min: 0, max: 1, ticks: [0, 0.2, 0.4, 0.6, 0.8, 1], fmt: (v) => pct(v), label: "Share of questions escalated to the large model" },
     y: { min: 0, max: ymax, ticks: Array.from({ length: Math.round(ymax * 10) + 1 }, (_, i) => i / 10).filter((v, i) => ymax <= 0.6 || i % 2 === 0), fmt: (v) => v.toFixed(1), label: "Cascade accuracy" },
     series,
-    over: (svg, sx, sy, g) => {
+    over: (svg, sx, sy) => {
       // equal-utility line through the best point, and the regret gap at the old threshold
       const r0 = p.r0, a0 = p.acc0, lo = Math.max(0, Math.min(best.r, r0) - 0.12), hi = Math.min(1, Math.max(best.r, r0) + 0.08);
       const ul = (r) => best.acc + LAM * (r - best.r);
       svgEl("line", { x1: sx(lo), y1: sy(ul(lo)), x2: sx(hi), y2: sy(ul(hi)) }, svg, { stroke: "var(--ink2)", strokeWidth: 1.4, strokeDasharray: "1.5 4", strokeLinecap: "round" });
-      const gap = ul(r0) - a0;
       if (sy(a0) - sy(ul(r0)) > 6) {
         const x = sx(r0) + 12;
         svgEl("path", { d: `M${x - 4} ${sy(ul(r0))} H${x} V${sy(a0)} H${x - 4}`, fill: "none" }, svg, { stroke: "var(--ink)", strokeWidth: 1.5 });
@@ -702,7 +844,6 @@ function renderT2() {
       const bs = side(best.r), os = side(r0);
       svgText(svg, sx(best.r) + bs.x, sy(best.acc) - 12, "best threshold now", "lbl halo", { "text-anchor": bs.a });
       svgText(svg, sx(r0) + os.x, sy(a0) + 30, "old threshold", "lbl halo", { "text-anchor": os.a });
-      void gap; void g;
     },
     hover: {
       xs: RGRID,
@@ -710,58 +851,49 @@ function renderT2() {
       rows: (r) => {
         const i = Math.round(r * 100);
         const out = [{ color, value: cur[router][i].toFixed(3), name: `Accuracy, ${Math.round(a * 100)}% new` }];
-        if (sev > 0) out.push({ color, dash: "dash", value: src[router][i].toFixed(3), name: "Accuracy, before shift" });
-        out.push({ color: "var(--muted)", value: cur.oracle[i].toFixed(3), name: "Perfect router" });
-        out.push({ color: "var(--muted)", dash: "dot", value: cur.random[i].toFixed(3), name: "Random escalation" });
+        if (sev > 0) out.push({ color, dash: "dash", value: src[router][i].toFixed(3), name: "Accuracy, before the shift" });
+        out.push({ color: "var(--g2)", value: cur.oracle[i].toFixed(3), name: "Perfect router" });
+        out.push({ color: "var(--g2)", dash: "dot", value: cur.random[i].toFixed(3), name: "Random escalation" });
         return out;
       },
     },
   });
-  // tiles
-  const tiles = $("#t2Tiles");
-  tiles.textContent = "";
   const own = router === "benefit" ? "auroc_helps" : "auroc_err";
-  const ownName = router === "benefit" ? "Probe AUROC · predicting “escalation helps”" : "Probe AUROC · spotting small-model mistakes";
-  tile(tiles, ownName, fx(p[own]), sev ? `${signed(p[own] - p0[own])} vs. no shift` : "before the shift");
+  const ownName = router === "benefit" ? "Probe AUROC, predicting “escalation helps”" : "Probe AUROC, spotting small-model mistakes";
   const ratio = p.ttr / p0.ttr;
-  tile(tiles, "Regret from the old threshold (TTR)", fx(p.ttr), sev ? `${ratio.toFixed(1)}× the no-shift level` : "utility lost per question", true);
-  tile(tiles, "Routing quality (NRQ)", fx(p.nrq, 2), sev ? `${signed(p.nrq - p0.nrq, 2)} vs. no shift` : "0 = random, 1 = perfect");
-  tile(tiles, "Curve drop (FDA)", sev ? fx(p.fda) : "0", "area between the old and new curve");
-  // callout
-  const co = $("#t2Callout");
+  readouts($("#t2Read"), [
+    { label: ownName, value: fx(p[own]), detail: sev ? `${signed(p[own] - p0[own])} vs. no shift` : "before the shift" },
+    { label: "Regret from the old threshold (TTR)", value: fx(p.ttr), detail: sev ? `${ratio.toFixed(1)}× the no-shift level` : "utility lost per question", key: true },
+  ], [
+    { label: "Routing quality (NRQ)", value: fx(p.nrq, 2), detail: sev ? `${signed(p.nrq - p0.nrq, 2)} vs. no shift` : "0 random, 1 perfect" },
+    { label: "Curve drop (FDA)", value: sev ? fx(p.fda) : "0", detail: "old curve minus new" },
+  ]);
+  const tk = $("#t2Take");
   if (sev === 0) {
-    setRich(co, router === "benefit"
-      ? ["No shift yet. The threshold sits close to the best point: regret is only ", [fx(p.ttr)], ". Drag the slider or press Play."]
+    setRich(tk, router === "benefit"
+      ? ["No shift yet. The old threshold is worth almost as much as the best one: regret is only ", [fx(p.ttr)], " per question. Drag the slider or press Play."]
       : ["This probe spots mistakes well (AUROC ", [fx(p.auroc_err, 2)], ") but routes ", [p.nrq < 0.05 ? "no better than random" : "poorly"], " (NRQ ", [fx(p.nrq, 2)], "): many of the mistakes it finds are ones the large model makes too."]);
   } else if (router === "correctness") {
-    setRich(co, ["The correctness probe still spots mistakes (AUROC ", [fx(p.auroc_err, 2)], ") but routes ", [p.nrq < 0.05 ? "no better than random" : "poorly"],
+    setRich(tk, ["The correctness probe still spots mistakes (AUROC ", [fx(p.auroc_err, 2)], ") but routes ", [p.nrq < 0.05 ? "no better than random" : "poorly"],
       " (NRQ ", [fx(p.nrq, 2)], "): its curve hugs the random line before and after the shift. Switch to the benefit probe to see the threshold problem."]);
   } else {
     const dAuc = Math.abs(p[own] - p0[own]);
-    setRich(co, [`With ${Math.round(a * 100)}% new questions, the probe's AUROC has moved by `, [dAuc.toFixed(3)],
+    setRich(tk, [`With ${Math.round(a * 100)}% new questions, the probe's AUROC has moved by `, [dAuc.toFixed(3)],
       " while the regret from the old threshold is ", [`${ratio.toFixed(1)}×`], " its no-shift level. ",
       ...(sev <= 4 ? ["Watching AUROC alone, you would think nothing happened."]
         : ["The whole curve has dropped by ", [fx(p.fda)], " on average: most of that is lost capability, not routing."])]);
   }
-  // table
-  const t = $("#t2Table");
-  t.textContent = "";
-  const hr = h("tr", {}, h("thead", {}, t));
-  for (const s of ["New questions", router === "benefit" ? "AUROC (helps)" : "AUROC (mistakes)", "TTR", "NRQ", "FDA", "Utility at old threshold", "Best utility"]) h("th", { text: s }, hr);
-  const tb = h("tbody", {}, t);
-  P.forEach((q, i) => {
-    const tr = h("tr", {}, tb);
-    for (const v of [pct(ALPHAS[i]), fx(q[own]), fx(q.ttr), fx(q.nrq, 2), fx(q.fda), fx(q.u), fx(q.u_max)]) h("td", { text: v }, tr);
-  });
+  table($("#t2Table"), ["New questions", router === "benefit" ? "AUROC (helps)" : "AUROC (mistakes)", "TTR", "NRQ", "FDA", "Utility, old threshold", "Best utility"],
+    P.map((q, i) => [pct(ALPHAS[i]), fx(q[own]), fx(q.ttr), fx(q.nrq, 2), fx(q.fda), fx(q.u), fx(q.u_max)]));
 }
 $("#t2Alpha").addEventListener("input", (e) => { stopT2(); S.t2.sev = +e.target.value; renderT2(); });
 let t2Timer = null;
-function stopT2() { if (t2Timer) { clearInterval(t2Timer); t2Timer = null; $("#t2Play").textContent = "▶ Play"; } }
+function stopT2() { if (t2Timer) { clearInterval(t2Timer); t2Timer = null; } $("#t2Play").textContent = "Play"; }
 function playT2() {
   if (t2Timer) return stopT2();
   if (S.t2.sev >= 10) S.t2.sev = 0;
   renderT2();
-  $("#t2Play").textContent = "❚❚ Pause";
+  $("#t2Play").textContent = "Pause";
   t2Timer = setInterval(() => {
     if (S.t2.sev >= 10) return stopT2();
     S.t2.sev += 1; renderT2();
@@ -769,41 +901,43 @@ function playT2() {
 }
 $("#t2Play").addEventListener("click", playT2);
 
-/* ── 3 · where the loss goes ───────────────────────────────── */
-const TERMS = [["d_cap", "Capability", "var(--s1)"], ["d_head", "Headroom", "var(--s2)"], ["d_eff", "Routing efficiency", "var(--s3)"], ["d_trans", "Threshold transport", "var(--s4)"]];
+/* 3 · where the loss goes */
+const TERMS = [["d_cap", "Capability", "var(--g1)", "var(--on-g1)"], ["d_head", "Headroom", "var(--g2)", "var(--on-g2)"],
+  ["d_eff", "Routing efficiency", "var(--orange)", "var(--on-orange)"], ["d_trans", "Threshold transport", "var(--blue)", "var(--on-blue)"]];
 function renderT3() {
-  segmented($("#t3Lam"), [0.05, 0.1, 0.2, 0.3, 0.5].map((v) => [v, String(v)]), () => S.t3.lam, (v) => { S.t3.lam = v; renderT3(); });
+  bank($("#t3Lam"), [0.05, 0.1, 0.2, 0.3, 0.5].map((v) => [v, String(v)]), () => S.t3.lam, (v) => { S.t3.lam = v; renderT3(); });
   legend($("#t3Legend"), TERMS.map(([, n, c]) => ({ swatch: true, color: c, name: n })));
-  const rows = TKEYS.map((t) => D.decomp.find((d) => d.target === t && Math.abs(d.lam - S.t3.lam) < 1e-9));
+  const rows = TKEYS.map((t) => D.decomp.find((d) => d.target === t && Math.abs(d.lam - S.t3.lam) < 1e-9)).filter(Boolean);
   const host = $("#t3Chart");
+  if (rows.length < 2) { empty(host, "No decomposition is stored for this price."); return; }
   host.textContent = "";
-  const W = Math.max(360, Math.min(900, host.clientWidth || 900)), narrow = W < 600;
-  const rowH = 58, top = 34, left = narrow ? 96 : 150, right = narrow ? 56 : 130, H = top + rowH * rows.length + 40 + 22;
-  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": "Loss decomposition by dataset" }, host);
+  const W = Math.max(340, Math.min(900, host.clientWidth || 900)), narrow = W < 600;
+  const rowH = 58, top = 34, left = narrow ? 92 : 150, right = narrow ? 52 : 130, H = top + rowH * rows.length + 40 + 24;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": `Loss decomposition at price ${S.t3.lam} for each dataset; the numbers are in the table below` }, host);
   const xmin = -0.05, xmax = 0.5, iw = W - left - right;
   const sx = (v) => left + ((v - xmin) / (xmax - xmin)) * iw;
   for (const t of [0, 0.1, 0.2, 0.3, 0.4, 0.5]) {
     svgEl("line", { x1: sx(t), x2: sx(t), y1: top - 6, y2: top + rowH * rows.length + 18, class: t === 0 ? "base" : "gl" }, svg);
-    svgText(svg, sx(t), top + rowH * rows.length + 36, t.toFixed(1), "tick", { "text-anchor": "middle" });
+    if (!narrow || t * 10 % 2 === 0) svgText(svg, sx(t), top + rowH * rows.length + 36, t.toFixed(1), "tick", { "text-anchor": "middle" });
   }
   svgText(svg, left + iw / 2, H - 4, "Utility lost per question at full shift", "axt", { "text-anchor": "middle" });
   svgText(svg, W, top - 14, narrow ? "Threshold" : "Threshold share", "lbl2", { "text-anchor": "end" });
   rows.forEach((d, i) => {
     const y = top + i * rowH + (i >= 2 ? 18 : 0), bh = 24;
-    if (i === 0) svgText(svg, 0, y - 12, "Domain shift", "lbl2", { style: "font-weight:600" });
-    if (i === 2) svgText(svg, 0, y - 12, "Popularity shift", "lbl2", { style: "font-weight:600" });
+    if (i === 0) svgText(svg, 0, y - 12, "Domain shift", "lbl2", { style: "font-weight:650" });
+    if (i === 2) svgText(svg, 0, y - 12, "Popularity shift", "lbl2", { style: "font-weight:650" });
     svgText(svg, 0, y + 17, D.targets[d.target].label, "lbl");
     let pos = 0, neg = 0;
-    TERMS.forEach(([k, name, color], j) => {
+    TERMS.forEach(([k, name, color, on], j) => {
       const v = d[k];
       if (!v || Math.abs(v) < 1e-6) return;
       const x0 = v >= 0 ? pos : neg + v, x1 = v >= 0 ? pos + v : neg;
       if (v >= 0) pos += v; else neg += v;
       const X0 = sx(x0) + (j && v >= 0 ? 1 : 0), X1 = sx(x1) - 1;
       const w = Math.max(1, X1 - X0);
-      const r = svgEl("rect", { x: X0, y, width: w, height: bh, rx: Math.min(3, w / 2) }, svg, { fill: color, cursor: "default" });
+      const r = svgEl("rect", { x: X0, y, width: w, height: bh, rx: Math.min(3, w / 2) }, svg, { fill: color });
       const share = v / d.loss;
-      if (w > 46) svgText(svg, X0 + 7, y + 16.5, pct(share), "", { style: `fill:var(--on-s${j + 1});font-size:12.5px;font-weight:600;pointer-events:none` });
+      if (w > 46) svgText(svg, X0 + 7, y + 16.5, pct(share), "", { style: `fill:${on};font-size:13px;font-weight:650;pointer-events:none` });
       r.addEventListener("pointermove", (e) => showTip(e.clientX, e.clientY, `${D.targets[d.target].label} · λ = ${S.t3.lam}`,
         [{ color, bar: true, value: fx(v), name: `${name} (${pct(share)} of the loss)` }]));
       r.addEventListener("pointerleave", hideTip);
@@ -811,79 +945,87 @@ function renderT3() {
     if (!narrow) svgText(svg, sx(Math.max(pos, 0)) + 8, y + 17, `total ${fx(d.loss)}`, "lbl2");
     svgText(svg, W, y + 17, pct(d.d_trans / d.loss), "lbl", { "text-anchor": "end", style: "font-size:15px" });
   });
-  const dom = rows.slice(0, 2), pop = rows.slice(2);
+  table($("#t3Table"), ["Dataset", "Total loss", "Capability", "Headroom", "Efficiency", "Threshold", "Threshold share"],
+    rows.map((d) => [D.targets[d.target].label, fx(d.loss), fx(d.d_cap), fx(d.d_head), fx(d.d_eff), fx(d.d_trans), pct(d.d_trans / d.loss)]));
+  const dom = rows.slice(0, 2);
   const range = (arr, f) => { const v = arr.map(f); return [Math.min(...v), Math.max(...v)]; };
   const [c0, c1] = range(dom, (d) => d.d_cap / d.loss), [t0, t1] = range(dom, (d) => d.d_trans / d.loss);
   const fixable = dom.every((d) => d.d_trans >= Math.max(d.d_head, d.d_eff));
   const esc = range(dom, (d) => d.r_source);
-  setRich($("#t3Callout"), [`At λ = ${S.t3.lam}, capability is `, [`${pct(c0)}–${pct(c1)}`], " of the domain-shift loss: both models simply know less. ",
-    "The threshold accounts for ", [`${pct(t0)}–${pct(t1)}`], fixable ? ", the largest part that routing can fix. " : ". ",
+  setRich($("#t3Take"), [`At λ = ${S.t3.lam}, capability is `, [`${pct(c0)} to ${pct(c1)}`], " of the domain-shift loss: both models simply know less. ",
+    "The threshold accounts for ", [`${pct(t0)} to ${pct(t1)}`], fixable ? ", the largest part that routing can fix. " : ". ",
     `The old threshold escalates ${pct(esc[0])} of source questions here; `,
-    S.t3.lam >= 0.3 ? ["as escalation gets pricier and more selective, a misplaced threshold costs a larger share."]
-      : ["raise the price to see the threshold's share grow."]].flat());
+    ...(S.t3.lam >= 0.3 ? ["as escalation gets pricier and more selective, a misplaced threshold costs a larger share."]
+      : ["raise the price to see the threshold's share grow."])]);
 }
 
-/* ── 4 · fix it ────────────────────────────────────────────── */
+/* 4 · fix it */
 const KS = [10, 25, 50, 100, 250, 500, 1000];
-const ARMS = [["R3-adapt", "Re-tune threshold on new labels", "var(--s1)"], ["R3-pooled", "Re-tune on old + new labels", "var(--s2)"], ["R5", "Retrain the probe and re-tune", "var(--s3)"]];
+const ARMS = [["R3-adapt", "Re-tune threshold on new labels", "var(--blue)"], ["R3-pooled", "Re-tune on old + new labels", "var(--orange)"], ["R5", "Retrain the probe and re-tune", "var(--g1)"]];
 function renderT4() {
-  segmented($("#t4Target"), TARGET_OPTS, () => S.t4.target, (v) => { S.t4.target = v; renderT4(); });
-  segmented($("#t4Alpha"), [["0.6", "60% new"], ["1.0", "100% new"]], () => S.t4.alpha, (v) => { S.t4.alpha = v; renderT4(); });
-  const R = D.recovery[S.t4.target][S.t4.alpha];
+  bank($("#t4Target"), TARGET_OPTS, () => S.t4.target, (v) => { S.t4.target = v; renderT4(); });
+  bank($("#t4Alpha"), [["0.6", "60% new"], ["1.0", "100% new"]], () => S.t4.alpha, (v) => { S.t4.alpha = v; renderT4(); });
+  const R = D.recovery[S.t4.target] && D.recovery[S.t4.target][S.t4.alpha];
+  if (!R || !R.arms || !R.arms["R3-adapt"]) {
+    empty($("#t4Chart"), "No recovery runs are stored for this dataset and severity.");
+    $("#t4Read").textContent = ""; $("#t4Take").textContent = ""; return;
+  }
   const ks = KS.filter((k) => R.arms["R3-adapt"][k] != null);
   const kMax = ks.length - 1;
   $("#t4K").max = kMax;
   if (S.t4.ki > kMax) S.t4.ki = kMax;
   $("#t4K").value = S.t4.ki;
   const k = ks[S.t4.ki];
+  $("#t4K").setAttribute("aria-valuetext", `${k} labels`);
   $("#t4KOut").textContent = `${k} labels`;
   legend($("#t4Legend"), [...ARMS.map(([, n, c]) => ({ color: c, name: n })),
-    { color: "var(--ink2)", dash: "dash", name: "Label-free: match score quantiles" },
-    { color: "var(--ink2)", dash: "dot", name: "Label-free: reweight old labels" }]);
-  const vals = [R.R1, R.R2, ...ARMS.flatMap(([a]) => Object.values(R.arms[a]))];
+    { color: "var(--g2)", dash: "dash", name: "Label-free: match score quantiles" },
+    { color: "var(--g2)", dash: "dot", name: "Label-free: reweight old labels" }]);
+  const vals = [R.R1, R.R2, ...ARMS.flatMap(([a]) => Object.values(R.arms[a] || {}))].filter((v) => v != null);
   const ymin = Math.min(-0.25, Math.floor(Math.min(...vals) * 4) / 4);
   lineChart($("#t4Chart"), {
-    aria: "Recovery of the threshold loss against the number of labelled new questions",
+    aria: `Recovery of the threshold loss against the number of labelled new questions, ${D.targets[S.t4.target].label}; the numbers are in the table below`,
     x: { min: 10, max: ks[kMax], log: true, ticks: ks, fmt: (v) => String(v), label: "Labelled new questions (log scale)" },
     y: { min: ymin, max: 1.1, ticks: [-0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].filter((v) => v >= ymin), fmt: (v) => pct(v), label: "Share of the threshold loss recovered" },
     series: [
-      { pts: [[10, R.R1], [ks[kMax], R.R1]], color: "var(--ink2)", dash: "dash", width: 1.5 },
-      { pts: [[10, R.R2], [ks[kMax], R.R2]], color: "var(--ink2)", dash: "dot", width: 1.8 },
-      ...ARMS.map(([a, , c]) => ({ pts: ks.map((kk) => [kk, R.arms[a][kk]]), color: c, width: a === "R3-adapt" ? 2.75 : 2 })),
+      { pts: [[10, R.R1], [ks[kMax], R.R1]], color: "var(--g2)", dash: "dash", width: 1.75 },
+      { pts: [[10, R.R2], [ks[kMax], R.R2]], color: "var(--g2)", dash: "dot", width: 2 },
+      ...ARMS.map(([a, , c]) => ({ pts: ks.map((kk) => [kk, (R.arms[a] || {})[kk]]), color: c, width: a === "R3-adapt" ? 2.75 : 2 })),
     ],
     under: (svg, sx, sy, g) => {
-      svgEl("line", { x1: g.m.l, x2: g.m.l + g.iw, y1: sy(0.9), y2: sy(0.9) }, svg, { stroke: "var(--axis)", strokeWidth: 1.5 });
-      svgText(svg, g.m.l + 6, sy(0.9) - 6, "90% recovered", "lbl2");
+      svgEl("line", { x1: g.m.l, x2: g.m.l + g.iw, y1: sy(0.9), y2: sy(0.9) }, svg, { stroke: "var(--edge)", strokeWidth: 1.5 });
+      svgText(svg, g.m.l + 6, sy(0.9) - 6, "90% recovered", "lbl2 halo");
       svgEl("line", { x1: sx(k), x2: sx(k), y1: g.m.t, y2: g.m.t + g.ih }, svg, { stroke: "var(--ink)", strokeWidth: 1, strokeDasharray: "3 3" });
     },
     over: (svg, sx, sy) => {
-      for (const [a, , c] of ARMS) { const v = R.arms[a][k]; if (v != null) dot(svg, sx(k), sy(v), c, false, 5); }
+      for (const [a, , c] of ARMS) { const v = (R.arms[a] || {})[k]; if (v != null) dot(svg, sx(k), sy(v), c, false, 5); }
     },
     hover: {
       xs: ks,
       title: (kk) => `${kk} labelled new questions`,
-      rows: (kk) => [...ARMS.map(([a, n, c]) => ({ color: c, value: pct(R.arms[a][kk]), name: n })),
-        { color: "var(--ink2)", dash: "dash", value: pct(R.R1), name: "Match score quantiles (0 labels)" },
-        { color: "var(--ink2)", dash: "dot", value: pct(R.R2), name: "Reweight old labels (0 labels)" }],
+      rows: (kk) => [...ARMS.map(([a, n, c]) => ({ color: c, value: pct((R.arms[a] || {})[kk]), name: n })),
+        { color: "var(--g2)", dash: "dash", value: pct(R.R1), name: "Match score quantiles (0 labels)" },
+        { color: "var(--g2)", dash: "dot", value: pct(R.R2), name: "Reweight old labels (0 labels)" }],
     },
   });
   const ad = R.arms["R3-adapt"], need = ks.find((kk) => ad[kk] >= 0.9);
-  const tiles = $("#t4Tiles");
-  tiles.textContent = "";
-  tile(tiles, `Recovered by re-tuning on ${k} new labels`, pct(ad[k]), "share of the threshold loss", true);
-  tile(tiles, "Labels needed to recover 90%", need ? `${need}` : `> ${ks[kMax]}`, need ? "labelled new questions" : "not reached in this range");
-  const lf = Math.max(R.R1, R.R2);
-  tile(tiles, "Best label-free fix", pct(lf), lf < 0 ? "makes the threshold worse" : "no new labels used");
-  const r5 = R.arms.R5[k];
-  tile(tiles, `Retraining the probe on ${k} labels`, pct(r5), r5 == null ? "not run at this budget" : `${r5 > ad[k] ? "above" : "below"} re-tuning here; unstable across budgets`);
-  setRich($("#t4Callout"), ["Re-tuning only the threshold on ", [need ? `${need} labelled questions` : `${ks[kMax]} labels`], need ? " recovers 90% of the threshold loss" : ` recovers ${pct(ad[ks[kMax]])}`,
+  const lf = Math.max(R.R1, R.R2), r5 = (R.arms.R5 || {})[k];
+  readouts($("#t4Read"), [
+    { label: `Recovered by re-tuning on ${k} new labels`, value: pct(ad[k]), detail: "share of the threshold loss", key: true },
+    { label: "Labels needed to recover 90%", value: need ? `${need}` : `> ${ks[kMax]}`, detail: need ? "labelled new questions" : "not reached in this range" },
+  ], [
+    { label: "Best label-free fix", value: pct(lf), detail: lf < 0 ? "makes it worse" : "no new labels" },
+    { label: `Retrain the probe, ${k} labels`, value: pct(r5), detail: r5 == null ? "not run at this budget" : "unstable across budgets" },
+  ]);
+  table($("#t4Table"), ["Labels", ...ARMS.map(([, n]) => n)], ks.map((kk) => [String(kk), ...ARMS.map(([a]) => pct((R.arms[a] || {})[kk]))]));
+  setRich($("#t4Take"), ["Re-tuning only the threshold on ", [need ? `${need} labelled questions` : `${ks[kMax]} labels`], need ? " recovers 90% of the threshold loss" : ` recovers ${pct(ad[ks[kMax]])}`,
     ` on ${D.targets[S.t4.target].label}. The label-free fixes recover ${pct(lf)} at best. Across all five datasets, 25 to 250 labels are enough for 90%.`]);
 }
 $("#t4K").addEventListener("input", (e) => { S.t4.ki = +e.target.value; renderT4(); });
 
-/* ── 5 · live stream ───────────────────────────────────────── */
-const POLS = [["frozen", "Frozen threshold (never re-tuned)", "var(--muted)"], ["scheduled", "Scheduled: 100 labels every 1,000 questions", "var(--s2)"],
-  ["triggered", "Score-triggered: 100 labels when a detector fires", "var(--s1)"], ["hybrid", "Hybrid: score detectors + 1 labelled question in 20", "var(--s3)"]];
+/* 5 · live stream */
+const POLS = [["frozen", "Frozen threshold (never re-tuned)", "var(--g2)"], ["scheduled", "Scheduled: 100 labels every 1,000 questions", "var(--orange)"],
+  ["triggered", "Score-triggered: 100 labels when a detector fires", "var(--blue)"], ["hybrid", "Hybrid: score detectors + 1 labelled question in 20", "var(--g1)"]];
 const SCHED = { A: { length: 7000, "abrupt-1": { kind: "abrupt", onset: 3000 }, gradual: { kind: "gradual", onset: 2000, end: 6000 }, recurring: { kind: "recurring", period: 1000 } },
   B: { length: 3000, "abrupt-1": { kind: "abrupt", onset: 1000 }, gradual: { kind: "gradual", onset: 400, end: 1800 }, recurring: { kind: "recurring", period: 500 } } };
 function severity(spec, i) {
@@ -892,9 +1034,10 @@ function severity(spec, i) {
   return Math.floor(i / spec.period) % 2;
 }
 function renderT5() {
-  segmented($("#t5Fam"), [["A", "Domain (NQ-Open, HotpotQA)"], ["B", "Popularity (PopQA T1–T3)"]], () => S.t5.fam, (v) => { stopT5(); S.t5.fam = v; S.t5.pos = 1; renderT5(); });
-  segmented($("#t5Sch"), [["abrupt-1", "Suddenly"], ["gradual", "Gradually"], ["recurring", "Back and forth"]], () => S.t5.sch, (v) => { stopT5(); S.t5.sch = v; S.t5.pos = 1; renderT5(); });
-  const E = D.streams[S.t5.fam][S.t5.sch], spec = SCHED[S.t5.fam][S.t5.sch], L = SCHED[S.t5.fam].length;
+  bank($("#t5Fam"), [["A", "Domain (NQ-Open, HotpotQA)"], ["B", "Popularity (PopQA T1 to T3)"]], () => S.t5.fam, (v) => { stopT5(); S.t5.fam = v; S.t5.pos = 1; renderT5(); });
+  bank($("#t5Sch"), [["abrupt-1", "Suddenly"], ["gradual", "Gradually"], ["recurring", "Back and forth"]], () => S.t5.sch, (v) => { stopT5(); S.t5.sch = v; S.t5.pos = 1; renderT5(); });
+  const E = D.streams[S.t5.fam] && D.streams[S.t5.fam][S.t5.sch], spec = SCHED[S.t5.fam][S.t5.sch], L = SCHED[S.t5.fam].length;
+  if (!E) { empty($("#t5Chart"), "No stream runs are stored for this shift."); return; }
   const steps = [0, ...E.steps], now = S.t5.pos * L;
   legend($("#t5Legend"), POLS.map(([, n, c]) => ({ color: c, name: n })));
   const ymax = Math.max(...POLS.map(([k]) => Math.max(...E.policies[k].regret)));
@@ -907,19 +1050,19 @@ function renderT5() {
   };
   lineChart($("#t5Chart"), {
     w: 1100, h: 500, m: { t: 64 },
-    aria: "Cumulative regret over the stream for four recalibration policies",
+    aria: "Cumulative regret over the stream for four recalibration policies; the numbers are in the table below",
     x: { min: 0, max: L, ticks: Array.from({ length: L / 1000 + 1 }, (_, i) => i * 1000), fmt: (v) => fmtInt(v), label: "Questions seen in the stream" },
     y: { min: Math.min(0, ...POLS.map(([k]) => Math.min(...E.policies[k].regret))), max: yTop, ticks: Array.from({ length: yTop / yStep + 1 }, (_, i) => i * yStep), fmt: (v) => String(v), label: "Cumulative regret" },
     series: POLS.map(([k, , c]) => ({
       pts: steps.filter((s) => s <= now).map((s) => [s, valAt(k, s)]).concat(now < L ? [[now, valAt(k, now)]] : []),
-      color: c, width: k === "frozen" ? 2 : 2.5,
+      color: c, width: k === "triggered" ? 2.75 : 2.25,
     })),
     under: (svg, sx, sy, g) => {
       const y0 = 10, y1 = 40;
       let d = `M${sx(0)} ${y1}`;
       for (let i = 0; i <= L; i += 10) d += `L${sx(i).toFixed(1)} ${(y1 - (y1 - y0) * severity(spec, i)).toFixed(1)}`;
       d += `L${sx(L)} ${y1}Z`;
-      svgEl("path", { d }, svg, { fill: "var(--ink2)", opacity: 0.16 });
+      svgEl("path", { d }, svg, { fill: "var(--ink2)", opacity: 0.18 });
       svgEl("line", { x1: sx(0), x2: sx(L), y1, y2: y1, class: "base" }, svg);
       svgText(svg, g.m.l - 9, 22, "new", "tick", { "text-anchor": "end" });
       svgText(svg, g.m.l - 9, 37, "questions", "tick", { "text-anchor": "end" });
@@ -928,10 +1071,14 @@ function renderT5() {
         svgText(svg, sx(spec.onset) - 6, g.m.t + 16, "shift starts", "lbl2 halo", { "text-anchor": "end" });
         if (E.median_delay != null) {
           const xa = sx(spec.onset + E.median_delay);
-          svgEl("path", { d: `M${xa - 6} ${g.m.t + 26} L${xa + 6} ${g.m.t + 26} L${xa} ${g.m.t + 36} Z` }, svg, { fill: "var(--s1)" });
-          const txt = `median score alarm: +${fmtInt(E.median_delay)} questions` + (E.detected < 0.9 ? ` (fires in ${pct(E.detected)} of streams)` : "");
-          const fits = xa + 9 + txt.length * 6.6 < g.m.l + g.iw;
-          svgText(svg, fits ? xa + 9 : xa - 9, g.m.t + 36, txt, "lbl2 halo", { "text-anchor": fits ? "start" : "end" });
+          svgEl("path", { d: `M${xa - 6} ${g.m.t + 26} L${xa + 6} ${g.m.t + 26} L${xa} ${g.m.t + 36} Z` }, svg, { fill: "var(--blue)" });
+          const long = `median score alarm: +${fmtInt(E.median_delay)} questions` + (E.detected < 0.9 ? ` (fires in ${pct(E.detected)} of streams)` : "");
+          const short = `score alarm +${fmtInt(E.median_delay)}` + (E.detected < 0.9 ? ` (${pct(E.detected)} of streams)` : "");
+          const wd = (t) => t.length * 6.8, right = g.m.l + g.iw - (xa + 9), left = xa - 9 - g.m.l;
+          const tiny = `alarm +${fmtInt(E.median_delay)}`;
+          const txt = [long, short, tiny].find((t) => wd(t) < Math.max(right, left)) || tiny;
+          const toRight = wd(txt) < right || right >= left;
+          svgText(svg, toRight ? xa + 9 : xa - 9, g.m.t + 36, txt, "lbl2 halo", { "text-anchor": toRight ? "start" : "end" });
         }
       }
       if (now < L) svgEl("line", { x1: sx(now), x2: sx(now), y1: g.m.t, y2: g.m.t + g.ih }, svg, { stroke: "var(--ink)", strokeWidth: 1 });
@@ -945,14 +1092,14 @@ function renderT5() {
   const t = $("#t5Table");
   t.textContent = "";
   const hr = h("tr", {}, h("thead", {}, t));
-  for (const s of ["Policy", "Regret so far", "Regret by the end", "Labels bought per stream"]) h("th", { text: s }, hr);
+  for (const s of ["Policy", "Regret so far", "Regret by the end", "Labels bought per stream"]) h("th", { text: s, scope: "col" }, hr);
   const tb = h("tbody", {}, t), minReg = Math.min(...POLS.map(([k]) => E.policies[k].total));
   for (const [k, n, c] of POLS) {
-    const P = E.policies[k], tr = h("tr", {}, tb), td = h("td", {}, tr);
-    h("i", { class: "key", style: { borderTopColor: c, marginRight: "8px", verticalAlign: "middle" } }, td);
+    const P = E.policies[k], tr = h("tr", {}, tb), td = h("th", { scope: "row", style: { fontWeight: "400" } }, tr);
+    h("i", { class: "key", style: { borderTopColor: c, marginRight: "8px", verticalAlign: "middle" }, "aria-hidden": "true" }, td);
     td.appendChild(document.createTextNode(n.split(":")[0]));
     h("td", { text: valAt(k, now).toFixed(0) }, tr);
-    h("td", { text: P.total.toFixed(0), class: P.total === minReg ? "best" : "" }, tr);
+    h("td", { text: P.total.toFixed(0) + (P.total === minReg ? " (lowest)" : ""), class: P.total === minReg ? "best" : "" }, tr);
     h("td", { text: fmtInt(P.labels) }, tr);
   }
   const Pp = E.policies, ratio = Pp.scheduled.labels / Pp.triggered.labels;
@@ -972,20 +1119,33 @@ function renderT5() {
       [r(best)], ` with ${lab(best)} labels); the score trigger keeps firing, buys ${lab("triggered")} labels and ends at `, [r("triggered")], `. Frozen: ${r("frozen")}.`];
   } else if (S.t5.sch !== "recurring") {
     parts = ["Popularity shift barely moves the probe's scores, so the score trigger fires late or not at all (in ", [pct(E.detected)], ` of streams; regret ${r("triggered")}). `,
-      "A small fixed schedule ends at ", [r("scheduled")], " with ", [lab("scheduled") + " labels"], ". Lesson: when the scores cannot see the shift, keep a small label budget."];
+      "A small fixed schedule ends at ", [r("scheduled")], " with ", [lab("scheduled") + " labels"], ". When the scores cannot see the shift, keep a small label budget."];
   } else {
     parts = ["Back-and-forth popularity shift is the hardest case: no policy does much better than the frozen threshold (", [r("frozen")], `). The best, ${NAME[best]}, ends at `, [r(best)], "."];
   }
-  setRich($("#t5Callout"), parts);
+  setRich($("#t5Take"), parts);
 }
-let t5Raf = null;
-function stopT5() { if (t5Raf) { cancelAnimationFrame(t5Raf); t5Raf = null; } $("#t5Play").textContent = "▶ Play stream"; }
+let t5Raf = null, t5Timer = null;
+function stopT5() {
+  if (t5Raf) { cancelAnimationFrame(t5Raf); t5Raf = null; }
+  if (t5Timer) { clearInterval(t5Timer); t5Timer = null; }
+  $("#t5Play").textContent = "Play stream";
+}
 function playT5() {
-  if (t5Raf) { stopT5(); return; }
+  if (t5Raf || t5Timer) { stopT5(); return; }
+  const from = S.t5.pos >= 1 ? 0 : S.t5.pos;
+  $("#t5Play").textContent = "Pause";
+  if (REDUCED) { // no continuous motion: advance the stream in tenths, one per second
+    S.t5.pos = from; renderT5();
+    t5Timer = setInterval(() => {
+      S.t5.pos = Math.min(1, Math.round((S.t5.pos + 0.1) * 10) / 10);
+      renderT5();
+      if (S.t5.pos >= 1) stopT5();
+    }, 1000);
+    return;
+  }
   const dur = 9000;
   let start = null;
-  const from = S.t5.pos >= 1 ? 0 : S.t5.pos;
-  $("#t5Play").textContent = "❚❚ Pause";
   const step = (ts) => {
     if (start == null) start = ts;
     S.t5.pos = Math.min(1, from + (ts - start) / dur);
@@ -996,9 +1156,11 @@ function playT5() {
 }
 $("#t5Play").addEventListener("click", playT5);
 
-/* ── tabs, theme, keys ─────────────────────────────────────── */
+/* tabs, theme, keys */
 const RENDER = { 1: () => { renderExample(); renderMix(); renderCmp(); }, 2: renderT2, 3: renderT3, 4: renderT4, 5: renderT5 };
 function showTab(n) {
+  if (n !== 2) stopT2();
+  if (n !== 5) stopT5();
   S.tab = n;
   hideTip();
   for (let i = 1; i <= 5; i++) {
@@ -1010,6 +1172,13 @@ function showTab(n) {
   try { localStorage.setItem("sim-tab", String(n)); } catch (e) { /* storage unavailable */ }
 }
 for (let i = 1; i <= 5; i++) $("#tab" + i).addEventListener("click", () => showTab(i));
+$(".tabs").addEventListener("keydown", (e) => {
+  const moves = { ArrowRight: S.tab % 5 + 1, ArrowLeft: (S.tab + 3) % 5 + 1, Home: 1, End: 5 };
+  if (!(e.key in moves)) return;
+  e.preventDefault();
+  showTab(moves[e.key]);
+  $("#tab" + S.tab).focus();
+});
 let resizeTimer = null, lastWidth = window.innerWidth;
 window.addEventListener("resize", () => {
   if (window.innerWidth === lastWidth) return;
@@ -1018,13 +1187,9 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(() => RENDER[S.tab](), 120);
 });
 document.addEventListener("keydown", (e) => {
-  if (e.target.matches("input, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.matches("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
   if (/^[1-5]$/.test(e.key)) showTab(+e.key);
   else if (e.key === "p" || e.key === "P") { if (S.tab === 2) playT2(); if (S.tab === 5) playT5(); }
-  else if (e.target.getAttribute("role") === "tab" && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
-    const n = ((S.tab - 1 + (e.key === "ArrowRight" ? 1 : 4)) % 5) + 1;
-    showTab(n); $("#tab" + n).focus();
-  }
 });
 const root = document.documentElement;
 function isDark() { return root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
@@ -1039,7 +1204,9 @@ try { const th = localStorage.getItem("sim-theme"); if (th) root.dataset.theme =
 syncThemeBtn();
 let first = 1;
 try { first = +(localStorage.getItem("sim-tab") || 1) || 1; } catch (e) { /* storage unavailable */ }
+$("#state").hidden = true;
 showTab(Math.min(5, Math.max(1, first)));
+})();
 </script>
 </body>
 </html>

@@ -17,6 +17,10 @@ deployment and replication.
 numbers are the ones the audience can see on screen at that moment, so say them while pointing at them. You do
 not need to memorise the words; do hit every number and every hand-off line.
 
+**One colour rule helps when pointing.** In every view, blue marks the part worth paying for (the benefit probe, the
+questions the large model fixes, the threshold loss, re-tuning, the score trigger). Orange is the alternative it is
+compared with, and greys are references.
+
 ---
 
 ## Before you start (two minutes, done once)
@@ -130,7 +134,7 @@ by using the old threshold instead of the best one, is only **0.004** per questi
 *[Press **P**. Pause at **40%** by pressing P again.]*
 
 Now we replace more and more of the questions with NQ-Open. The dashed line is the curve before the shift and
-the solid line is the curve now. *[Point at the tiles on the right.]* At 40% new questions, the probe's AUROC
+the solid line is the curve now. *[Point at the two numbers on the right.]* At 40% new questions, the probe's AUROC
 has moved by **0.006**: essentially nothing. If you were monitoring AUROC, the standard way to check a
 classifier, you would say all is well. But the regret is already **2.7 times** its no-shift level.
 
@@ -152,11 +156,11 @@ So how much of this loss is the router's fault? To answer that, we derived an **
 At full shift, the cascade's total loss splits into four parts that always add up exactly to the total.
 *[Point at each colour as you name it.]*
 
-- **Capability**, in blue: both models simply know less about the new questions. No router can fix that.
-- **Headroom**, in orange: the large model fixes fewer of the small model's mistakes, so escalation can win
+- **Capability**, in dark grey: both models simply know less about the new questions. No router can fix that.
+- **Headroom**, in light grey: the large model fixes fewer of the small model's mistakes, so escalation can win
   less.
-- **Routing efficiency**, in green: the probe ranks the new questions less well.
-- **Threshold transport**, in yellow: the old threshold now sits in the wrong place.
+- **Routing efficiency**, in orange: the probe ranks the new questions less well.
+- **Threshold transport**, in blue: the old threshold now sits in the wrong place.
 
 At our headline price, capability is **72 to 87%** of the domain-shift loss. Most of the damage is not the
 router's fault, and no clever routing would undo it. But among the parts routing *can* fix, the threshold is
@@ -176,12 +180,12 @@ control. Two need no labels at all: matching the old score distribution, and rew
 look like the new traffic. *[Point at the two flat dashed lines.]* They do not work. On NQ-Open the better one
 recovers **12%** of the loss, and the other makes things worse.
 
-*[Point at the blue line and the top tile.]* The blue line is the simplest thing possible: re-tune the
+*[Point at the blue line and the outlined number on the right.]* The blue line is the simplest thing possible: re-tune the
 threshold on a handful of newly labelled questions. With **25 labels** it already recovers **74%** of the
 threshold loss. *[Drag the slider to **250**.]* With 250 it crosses the 90% line. *[Click **HotpotQA**.]* On
 HotpotQA, **100** labels are enough. *[Click **PopQA T2**.]* On the popularity bands, as few as **25**.
 Across all five datasets, **25 to 250 labels recover 90%** of the loss a router can recover. Retraining the
-whole probe, the green line, is unstable, and re-tuning on old and new labels together, the orange line, gets
+whole probe, the dark grey line, is unstable, and re-tuning on old and new labels together, the orange line, gets
 diluted by the old data.
 
 So the fix is cheap. The hard part is knowing *when* to apply it in a live system. Shaurya?
@@ -194,9 +198,9 @@ So the fix is cheap. The hard part is knowing *when* to apply it in a live syste
 
 In deployment, questions arrive one at a time and nobody tells you when the traffic changes. Labels cost
 money, so the real question is when to buy them. We replayed streams in which the traffic switches partway
-through and compared four policies. *[Point at the legend.]* Grey never re-tunes. Orange follows a **fixed
+through and compared four policies. *[Point at the legend.]* Light grey never re-tunes. Orange follows a **fixed
 schedule**, 100 labels every 1,000 questions. Blue is a **score trigger**: drift detectors watch the probe's
-scores and buy 100 labels only when an alarm fires. Green is a **hybrid** that also labels one question in
+scores and buy 100 labels only when an alarm fires. Dark grey is a **hybrid** that also labels one question in
 twenty.
 
 *[Press **P** and let it run.]* The shift starts at question 3,000. The frozen threshold's regret climbs to
@@ -264,7 +268,7 @@ Thank you. We are happy to take questions.
   Fig. 3 (decomposition), Fig. 4 (recovery) and Fig. 5 (streams) in `docs/final_report.pdf`, and Table V for
   the stream numbers.
 - **An animation runs too fast:** press **P** to pause, or drag the slider by hand. Every number is also in the
-  tiles and tables.
+  readouts and tables.
 - **Lost the starting state:** reload the page. It reopens on the last view with every control reset.
 
 ---
