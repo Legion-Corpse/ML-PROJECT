@@ -204,11 +204,10 @@ def run_policy(s, l, v, is_t, lam: float, t_source: float, policy: dict, cal: tu
                detector_cfg: DetectorConfig | None = None, cal_scores: np.ndarray | None = None) -> dict:
     """Simulate one policy on one stream, prequentially.
 
-    policy: {'kind': 'frozen' | 'scheduled' | 'triggered' | 'outcome' | 'hybrid', 'M': period,
-    'k': labels per update, 'method': 'R3' | 'R4', and for outcome / hybrid 'every', 'kappa', 'h'}. Scheduled: labels are requested for the k queries served after every M-th
-    query. Triggered: an alarm requests labels for the next k queries. Either way the new rule takes
-    effect from the query after the k-th labelled one, so no label is used before its query is scored.
-    Returns per-query utility, label masks, alarm and update steps.
+    policy keys: kind ('frozen', 'scheduled', 'triggered', 'outcome' or 'hybrid'), M (schedule period),
+    k (labels per update), method ('R3' or 'R4'), and every, kappa, h for the outcome monitor. Labels are
+    requested for the k queries after a trigger, and the new rule applies from the query after the k-th,
+    so no label is used before its own query is scored.
     """
     n = len(s)
     kind, k = policy["kind"], policy.get("k", 0)

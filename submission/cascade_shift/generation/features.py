@@ -37,7 +37,7 @@ def extract_features(model, prompt_ids: Sequence[Sequence[int]], answer_ids: Seq
         dev = model.get_input_embeddings().weight.device
         with torch.no_grad():
             out = base(input_ids=ids.to(dev), attention_mask=mask.to(dev), output_hidden_states=True)
-        hidden = [out.hidden_states[layer].float().cpu().numpy() for layer in layers]  # one copy per layer
+        hidden = [out.hidden_states[layer].float().cpu().numpy() for layer in layers]
 
         for row, i in enumerate(idx):
             p, a = len(prompt_ids[i]), len(answer_ids[i])

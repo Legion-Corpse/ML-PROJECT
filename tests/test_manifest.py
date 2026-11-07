@@ -30,7 +30,7 @@ def test_manifest_contents_offline(run):
     assert m["generation"]["repetition_penalty"] == 1.0 and len(m["generation"]["fewshot"]) == 5
     assert m["shards"] == {"small": {"shards": 1, "rows": 7}, "large": {"shards": 0, "rows": 0}}
     assert "hub_revisions" not in m and m["libraries"]["numpy"] == np.__version__
-    json.dumps(m)  # serialisable
+    json.dumps(m)
 
 
 def test_write_manifest_file(run):

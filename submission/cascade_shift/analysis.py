@@ -23,7 +23,7 @@ from cascade_shift.config import (
     SPLIT_SIZES,
 )
 
-# pre-registered grids from config.py; adapt_n is the RQ3 adaptation sample (the whole label pool at alpha = 1)
+# adapt_n: size of the RQ3 adaptation sample (the whole target label pool at alpha = 1)
 FAMILIES: dict[str, dict] = {
     "A": {"targets": FAMILY_A_CONFIRMATORY_TARGETS + EXPLORATORY_TARGETS, "mix_n": MIXTURE_SIZE["A"],
           "adapt_n": SPLIT_SIZES.target_label_pool},

@@ -39,7 +39,7 @@ def test_sheet_uses_only_non_test_rows_and_records_strata():
     for (_, _, st), g in sheet.groupby(["dataset", "role", "stratum"]):
         assert len(g) == g.n_sampled.iloc[0] <= (5 if st == "flagged" else 8) and g.qid.is_unique
     again = mk.build_sheet(df, 5, 8, 1)
-    pd.testing.assert_frame_equal(sheet, again)  # deterministic
+    pd.testing.assert_frame_equal(sheet, again)
 
 
 def test_weighted_rates_and_estimates():

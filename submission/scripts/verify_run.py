@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from cascade_shift.config import PAIRS, SHARD_SIZE
-from cascade_shift.grading import _legacy_correct, grade
+from cascade_shift.grading import grade, strict_correct
 from cascade_shift.io import load_features, load_role
 
 
@@ -73,10 +73,10 @@ def main() -> int:
     m = q[q.split != "test"].merge(df[["qid", "pred"]], on="qid")
     res = [grade(p, list(a), qq) for p, a, qq in zip(m.pred, m.answers, m.question)]
     m["correct"], m["relaxed"] = [r["correct"] for r in res], [r["relaxed"] for r in res]
-    m["legacy"] = [_legacy_correct(p, list(a)) for p, a in zip(m.pred, m.answers)]
-    print(f"\n{args.role}-model accuracy on NON-TEST splits (refined grader | previous grader | share of relaxed acceptances):")
+    m["strict"] = [strict_correct(p, list(a)) for p, a in zip(m.pred, m.answers)]
+    print(f"\n{args.role}-model accuracy on NON-TEST splits (grader | strict matching | share of relaxed acceptances):")
     for ds, g in m.groupby("dataset"):
-        print(f"     {ds:9s} n={len(g):6d}  {g.correct.mean():.3f} | {g.legacy.mean():.3f} | relaxed {g.relaxed.mean():.4f}")
+        print(f"     {ds:9s} n={len(g):6d}  {g.correct.mean():.3f} | {g.strict.mean():.3f} | relaxed {g.relaxed.mean():.4f}")
     print("\nOVERALL:", "ALL CHECKS PASSED" if ok else "SOME CHECKS FAILED")
     return 0 if ok else 1
 

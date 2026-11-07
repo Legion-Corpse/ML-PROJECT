@@ -61,7 +61,7 @@ def test_containment_rejects_negation_and_alternatives():
     assert contains_match("Trinidad or Tobago", ["Trinidad or Tobago"])  # hedge word inside the alias
 
 
-# ---- refinements after the pilot-1 audit (docs/pilot_audit_labels.csv): each case below is a real audited row
+# cases from the pilot grader audit (docs/pilot_audit_labels.csv)
 
 @pytest.mark.parametrize("question, golds, pred", [
     ("How many players are in the club in which Stephen Curry became part of in the 2015-2016 NBA season?",

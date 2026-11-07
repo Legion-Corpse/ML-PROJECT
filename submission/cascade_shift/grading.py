@@ -101,8 +101,8 @@ def list_match(pred: str, golds: Sequence[str]) -> bool:
     return len(parts) >= 2 and all(p.strip() for p in parts) and all(exact_match(p, golds) for p in parts)
 
 
-def _legacy_correct(pred: str, golds: Sequence[str]) -> bool:
-    """The first version of the rules (plain normaliser, no relaxations), kept to flag relaxed acceptances."""
+def strict_correct(pred: str, golds: Sequence[str]) -> bool:
+    """Strict matching: plain normaliser, no relaxations. Answers that pass `grade` but not this are relaxed."""
     raw = clean_prediction(pred)
     p = normalize_answer(raw)
     gs = []
@@ -131,6 +131,6 @@ def grade(pred: str, golds: Sequence[str], question: str | None = None) -> dict[
     contains = contains_match(pred, golds, question)
     listed = list_match(pred, golds)
     correct = em or contains or listed
-    relaxed = correct and not _legacy_correct(pred, golds)
+    relaxed = correct and not strict_correct(pred, golds)
     return {"em": em, "contains": contains, "listed": listed, "correct": correct, "relaxed": relaxed,
             "ambiguous": (em != contains) or relaxed}

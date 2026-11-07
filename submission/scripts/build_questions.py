@@ -28,7 +28,7 @@ def main() -> None:
 
     import pandas as pd
 
-    # v1 split (as used for the pilots and the generation run), then the Family B source re-split (v2)
+    # base split, then the PopQA source re-split (question table v2)
     questions = resplit_popqa_source(assign_splits(pd.concat(frames, ignore_index=True), seed=args.seed), seed=args.seed)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     questions.to_parquet(args.out, index=False)

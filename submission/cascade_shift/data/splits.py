@@ -137,12 +137,10 @@ def build_mixtures(
 
 
 def resplit_popqa_source(q: pd.DataFrame, sizes: SplitSizes = SPLIT_SIZES, seed: int = DATA_SEED) -> pd.DataFrame:
-    """Family B source re-split (v2), applied to the output of `assign_splits` (v1).
+    """Re-split of the PopQA source rows (question table v2), applied to the output of `assign_splits`.
 
-    Only the PopQA source rows change. Pilot rows stay in probe_train (so no pilot outcome can reach
-    calibration or test); the remaining rows are shuffled with a seeded generator that never looks at an
-    outcome and allocated to probe_train, probe_val and calib in the sizes of `SplitSizes.popqa_v2_*`; the
-    rest is test. Every other row, and every column except `split`, is unchanged.
+    Pilot rows stay in probe_train; the other source rows are shuffled with a seeded generator and
+    allocated to probe_train, probe_val and calib (`SplitSizes.popqa_v2_*`), the rest to test.
     """
     out = q.copy()
     mask = (out["dataset"] == FAMILY_B_DATASET) & (out["band"] == "source")

@@ -1,4 +1,4 @@
-"""Build a styled .docx from a Markdown document in docs/ (convert it to PDF with LibreOffice).
+"""Build a styled .docx from a Markdown document in docs/; the PDF is exported from it with LibreOffice.
 
     python submission/scripts/build_docx.py docs/methodology_document.md "Methodology"
     python submission/scripts/build_docx.py docs/results_document.md "Results, Discussion and Inference"
@@ -109,11 +109,11 @@ def prepare_markdown():
     assert lines[0].startswith("# ")
     title = lines[0][2:].strip()
     main, sub = title.split(": ", 1)
-    # title, subtitle and author lines come from the YAML header instead
+    # pandoc renders the title from the YAML block below; the authors go into a table
     body = "\n".join(lines[1:])
     body = body.replace(f"**{SUBTITLE}**\n", "", 1)
-    body = re.sub(r"^Sankalp Arya \(240905578\).*\n", "", body, count=1, flags=re.M)  # authors: table below
-    body = re.sub(r"^---\s*$", "", body, flags=re.M)  # horizontal rules
+    body = re.sub(r"^Sankalp Arya \(240905578\).*\n", "", body, count=1, flags=re.M)
+    body = re.sub(r"^---\s*$", "", body, flags=re.M)
     yaml = (
         "---\n"
         f'title: "{main}: {sub}"\n'
@@ -241,7 +241,7 @@ def postprocess():
     for table in doc.tables:
         prev = table._tbl.getprevious()  # keep a table's lead-in line on the same page as the table
         prev_text = "".join(t.text or "" for t in prev.iter(qn("w:t"))) if prev is not None else ""
-        if prev is not None and prev.tag == qn("w:p") and len(prev_text) < 120:  # short lead-ins only
+        if prev is not None and prev.tag == qn("w:p") and len(prev_text) < 120:
             ppr = prev.get_or_add_pPr()
             kwn = OxmlElement("w:keepNext")
             ppr.append(kwn)
@@ -256,7 +256,7 @@ def postprocess():
             cs = OxmlElement("w:cantSplit")  # keep each row on one page
             cs.set(qn("w:val"), "true")
             trPr.append(cs)
-            # Repeat header row across pages.
+            # repeat the header row on every page
             if i == 0:
                 trPr = row._tr.get_or_add_trPr()
                 h = OxmlElement("w:tblHeader")
@@ -285,7 +285,7 @@ def postprocess():
             p.paragraph_format.line_spacing = 1.0
             for r in p.runs:
                 r.font.size = Pt(8.5)
-        # References: hanging indent.
+        # references: hanging indent
         if re.match(r"^\[\d+\] ", p.text):
             p.paragraph_format.left_indent = Cm(0.9)
             p.paragraph_format.first_line_indent = Cm(-0.9)

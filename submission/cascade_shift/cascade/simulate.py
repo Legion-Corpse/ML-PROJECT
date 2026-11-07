@@ -106,13 +106,10 @@ def budget_threshold(v, budget: float) -> float:
 
 
 def u_star(s, l, v, lam: float, crossfit: bool = False, n_repeats: int = 5, seed: int = 0) -> float:
-    """Reference utility of a re-tuned threshold on this set.
+    """Utility of the best threshold on this set (the empirical maximum, so TTR >= 0).
 
-    Default: the empirical maximum over all achievable cuts (a descriptive upper benchmark; never
-    below the utility of any fixed threshold, so TTR >= 0). With `crossfit`, the held-out utility of a
-    threshold *learned* on one random half and evaluated on the other (both directions, averaged over
-    `n_repeats` splits): the performance of a finite-sample adaptation procedure, which can fall below
-    a frozen threshold. Use `adaptation_gain` for that contrast.
+    With `crossfit`: the held-out utility of a threshold learned on one random half and scored on the
+    other, both directions, averaged over `n_repeats` splits.
     """
     s, l, v = _arrays(s, l, v)
     if not crossfit:

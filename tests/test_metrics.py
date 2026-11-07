@@ -29,7 +29,6 @@ def shifted():
     return score(sample(3000, 0.0, seed=3)), score(sample(3000, 1.0, seed=4)), t_s
 
 
-# ---------------------------------------------------------------- simulate
 
 
 def test_frontier_endpoints_and_oracle_dominance():
@@ -83,7 +82,6 @@ def test_ttr_nonnegative_but_heldout_adaptation_gain_can_be_negative():
     assert S.adaptation_gain(s, l, v, np.inf, 0.2, n_repeats=1) < 0
 
 
-# ---------------------------------------------------------------- frontier metrics
 
 
 def test_nrq_is_one_for_oracle_and_near_zero_for_random():
@@ -99,7 +97,6 @@ def test_apgr_nan_without_gap_and_fda_zero_on_same_set():
     assert M.fda((s, l, v), (s, l, v)) == 0.0
 
 
-# ---------------------------------------------------------------- decomposition
 
 
 @pytest.mark.parametrize("order", ["shapley", "source", "target"])
@@ -135,7 +132,6 @@ def test_no_headroom_gives_nan_split():
     assert np.isnan(d.ranking) and np.isnan(d.cap_complementarity) and d.routing_gain_change == 0
 
 
-# ---------------------------------------------------------------- probe metrics, SRE, bootstrap
 
 
 def test_ece_and_brier():

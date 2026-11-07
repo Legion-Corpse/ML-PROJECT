@@ -40,7 +40,6 @@ PAIRS: dict[str, ModelPair] = {
 
 POOLINGS: tuple[str, ...] = ("prompt_last", "answer_last", "answer_mean")
 
-# Generation
 MAX_NEW_TOKENS = 32
 SHARD_SIZE = 2000
 
@@ -100,7 +99,6 @@ BUDGETS: tuple[float, ...] = (0.2, 0.4)
 LABEL_BUDGETS: tuple[int, ...] = (10, 25, 50, 100, 250, 500, 1000)
 LABEL_DRAWS = 20
 
-# Statistics
 SEEDS: tuple[int, ...] = (0, 1, 2, 3, 4)
 N_BOOTSTRAP = 1000
 FRONTIER_GRID = np.linspace(0.0, 1.0, 1001)  # metric integration; plots use 101 points
