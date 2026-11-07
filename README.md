@@ -44,17 +44,17 @@ Full definitions, including the exact RQ2 decomposition, are in [`docs/methodolo
 ## Reproducing the results
 
 ```bash
-pip install -e ".[dev]"      # core analysis dependencies, pytest and ruff
+pip install -e "./submission[dev]"   # core analysis dependencies, pytest and ruff
 pytest                       # offline; the generation tests run when torch and transformers are installed
 ```
 
 **Every table and figure from the committed outputs** (no GPU, no downloads):
 
 ```bash
-pip install -e ".[report]"
-python scripts/make_result_figures.py --analysis results --results results --out docs/figures
-python scripts/make_result_figures.py --analysis results --results results --out docs/figures --paper
-python scripts/summary_tables.py --results results
+pip install -e "./submission[report]"
+python submission/scripts/make_result_figures.py --analysis results --results results --out docs/figures
+python submission/scripts/make_result_figures.py --analysis results --results results --out docs/figures --paper
+python submission/scripts/summary_tables.py --results results
 ```
 
 **The final report** (needs a TeX distribution with the IEEEtran class, e.g. TeX Live with `texlive-publishers`):
@@ -66,71 +66,73 @@ cd docs && latexmk -pdf final_report.tex
 **The interactive demo** (from the committed outputs; rewrites `demo/simulator.html`):
 
 ```bash
-python scripts/build_simulator.py
+python submission/scripts/build_simulator.py
 ```
 
 **The question table and the graded outcomes from the public datasets** (the rebuilt table has the same 57,794 questions and splits as the generation run, and the graded outcomes reproduce the capability table exactly):
 
 ```bash
-pip install -e ".[gen]"
-python scripts/build_questions.py --out runs/questions_v2.parquet
-python scripts/export_outcomes.py --questions runs/questions_v2.parquet --out results/outcomes.csv.gz
-python scripts/dedup_audit.py --questions runs/questions_v2.parquet --out results/dedup_audit.csv
+pip install -e "./submission[gen]"
+python submission/scripts/build_questions.py --out runs/questions_v2.parquet
+python submission/scripts/export_outcomes.py --questions runs/questions_v2.parquet --out results/outcomes.csv.gz
+python submission/scripts/dedup_audit.py --questions runs/questions_v2.parquet --out results/dedup_audit.csv
 ```
 
-**The full pipeline** (generation needs a GPU and runs on Kaggle): open `notebooks/kaggle_full_run.ipynb` on Kaggle (GPU T4 ×2, internet on) and use *Save & Run All* once with `ROLE = "small"` and once with `ROLE = "large"`; then run `build_outcomes.py`, `train_probes.py`, `static_analysis.py`, `recalibration.py`, `conformal_arm.py` and `streams.py` on the downloaded outputs (each script's docstring gives its command line).
+**The full pipeline** (generation needs a GPU and runs on Kaggle): open `submission/notebooks/kaggle_full_run.ipynb` on Kaggle (GPU T4 ×2, internet on) and use *Save & Run All* once with `ROLE = "small"` and once with `ROLE = "large"`; then run `build_outcomes.py`, `train_probes.py`, `static_analysis.py`, `recalibration.py`, `conformal_arm.py` and `streams.py` on the downloaded outputs (each script's docstring gives its command line).
 
 ## Repository layout
 
 ```
-cascade_shift/
-  config.py              model pairs, layers, split sizes, pre-registered grids (single source for every script)
-  analysis.py            family selectors, nested mixtures, keyed random streams, shared router evaluation
-  grading.py             answer normalisation + alias matching
-  manifest.py            run manifest (revisions, versions, prompt, seeds)
-  io.py                  shard layout, atomic writes, merging + grading generations
-  synthetic.py           synthetic cascade data with controllable shift (tests)
-  streams.py             prequential streams, drift detectors, outcome monitor, recalibration rules
-  semantic_entropy.py    semantic-entropy baseline score
-  data/loaders.py        5 QA datasets -> one schema
-  data/splits.py         splits, PopQA popularity bands, pilot subset, mixture shifts
-  generation/            prompts, model loading, greedy generation, hidden-state features, LLM judge
-  cascade/simulate.py    cascade policies, utility, frontiers, threshold selection
-  cascade/metrics.py     NRQ, APGR, FDA, TTR, SRE, RQ2 decomposition, probe metrics, bootstrap
-  cascade/conformal.py   conformal risk control of the missed-fix rate
-  probes/linear.py       correctness and benefit probes
-scripts/
-  build_questions.py     download datasets and write questions.parquet
-  run_generation.py      sharded, resumable generation for one model role
-  pilot_report.py        pilot gates G1-G3, throughput, audit sheet
-  write_manifest.py      write the run manifest
-  verify_run.py          integrity check of a downloaded generation run
-  dedup_audit.py         near-duplicate and shared-entity audit of the question table
-  make_final_audit.py    stratified grader-audit sheet (non-test rows)
-  audit_grader.py        weighted grader error rates from the labelled audit sheet
-  build_outcomes.py      graded outcome table from both generation runs
-  export_outcomes.py     graded outcome table from the committed answers (results/outcomes.csv.gz)
-  train_probes.py        correctness and benefit probes for every layer x pooling
-  static_analysis.py     RQ1/RQ2 sweeps: routing curves, NRQ, FDA, TTR, decomposition, SRE
-  config_sweep.py        probe design factors under shift (H3, H4)
-  recalibration.py       RQ3 recalibration arms R0-R5 and measured severity
-  conformal_arm.py       recalibration arm R6: conformal risk control
-  streams.py             prequential streams: scheduled vs drift-triggered recalibration (H6)
-  mlp_probe.py           one-hidden-layer MLP probes compared with the linear probes
-  sample_answers.py      sampled answers of the small model (GPU; semantic-entropy baseline)
-  semantic_entropy_baseline.py  semantic entropy as an escalation score
-  make_judge_items.py    answers to be graded by the LLM judge (data/judge_items.csv.gz)
-  judge_answers.py       LLM-judge verdicts (GPU)
-  judge_eval.py          judge vs audit labels; judge-graded outcome table
-  summary_tables.py      TTR predictors and the decomposition across prices
-  make_result_figures.py figures for the results document
-  build_docx.py          Markdown -> .docx (then PDF via LibreOffice) for the methodology and results documents
-  build_simulator.py     the interactive demo page from the committed outputs
-notebooks/
-  kaggle_pilot.ipynb            the pilot run on Kaggle (2xT4)
-  kaggle_pilot_fallback.ipynb   the same pilot with the Qwen2.5-0.5B fallback
-  kaggle_full_run.ipynb         full generation (run twice: small, then large)
-  kaggle_extension.ipynb        sampled answers, the Llama replication and the LLM judge
+submission/               all code used for the research (installable package, pipeline scripts, Kaggle notebooks)
+  pyproject.toml         package metadata and dependency groups (gen, report, dev)
+  cascade_shift/
+    config.py              model pairs, layers, split sizes, pre-registered grids (single source for every script)
+    analysis.py            family selectors, nested mixtures, keyed random streams, shared router evaluation
+    grading.py             answer normalisation + alias matching
+    manifest.py            run manifest (revisions, versions, prompt, seeds)
+    io.py                  shard layout, atomic writes, merging + grading generations
+    synthetic.py           synthetic cascade data with controllable shift (tests)
+    streams.py             prequential streams, drift detectors, outcome monitor, recalibration rules
+    semantic_entropy.py    semantic-entropy baseline score
+    data/loaders.py        5 QA datasets -> one schema
+    data/splits.py         splits, PopQA popularity bands, pilot subset, mixture shifts
+    generation/            prompts, model loading, greedy generation, hidden-state features, LLM judge
+    cascade/simulate.py    cascade policies, utility, frontiers, threshold selection
+    cascade/metrics.py     NRQ, APGR, FDA, TTR, SRE, RQ2 decomposition, probe metrics, bootstrap
+    cascade/conformal.py   conformal risk control of the missed-fix rate
+    probes/linear.py       correctness and benefit probes
+  scripts/
+    build_questions.py     download datasets and write questions.parquet
+    run_generation.py      sharded, resumable generation for one model role
+    pilot_report.py        pilot gates G1-G3, throughput, audit sheet
+    write_manifest.py      write the run manifest
+    verify_run.py          integrity check of a downloaded generation run
+    dedup_audit.py         near-duplicate and shared-entity audit of the question table
+    make_final_audit.py    stratified grader-audit sheet (non-test rows)
+    audit_grader.py        weighted grader error rates from the labelled audit sheet
+    build_outcomes.py      graded outcome table from both generation runs
+    export_outcomes.py     graded outcome table from the committed answers (results/outcomes.csv.gz)
+    train_probes.py        correctness and benefit probes for every layer x pooling
+    static_analysis.py     RQ1/RQ2 sweeps: routing curves, NRQ, FDA, TTR, decomposition, SRE
+    config_sweep.py        probe design factors under shift (H3, H4)
+    recalibration.py       RQ3 recalibration arms R0-R5 and measured severity
+    conformal_arm.py       recalibration arm R6: conformal risk control
+    streams.py             prequential streams: scheduled vs drift-triggered recalibration (H6)
+    mlp_probe.py           one-hidden-layer MLP probes compared with the linear probes
+    sample_answers.py      sampled answers of the small model (GPU; semantic-entropy baseline)
+    semantic_entropy_baseline.py  semantic entropy as an escalation score
+    make_judge_items.py    answers to be graded by the LLM judge (data/judge_items.csv.gz)
+    judge_answers.py       LLM-judge verdicts (GPU)
+    judge_eval.py          judge vs audit labels; judge-graded outcome table
+    summary_tables.py      TTR predictors and the decomposition across prices
+    make_result_figures.py figures for the results document
+    build_docx.py          Markdown -> .docx (then PDF via LibreOffice) for the methodology and results documents
+    build_simulator.py     the interactive demo page from the committed outputs
+  notebooks/
+    kaggle_pilot.ipynb            the pilot run on Kaggle (2xT4)
+    kaggle_pilot_fallback.ipynb   the same pilot with the Qwen2.5-0.5B fallback
+    kaggle_full_run.ipynb         full generation (run twice: small, then large)
+    kaggle_extension.ipynb        sampled answers, the Llama replication and the LLM judge
 demo/
   simulator.html         interactive demo (self-contained, opens offline)
   template.html          page template that build_simulator.py fills with the data

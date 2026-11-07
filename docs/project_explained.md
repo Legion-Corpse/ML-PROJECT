@@ -649,6 +649,6 @@ recover 90% of what a router can recover, while the probe's AUROC would never ha
 | Methodology as submitted | [`docs/methodology_document.md`](methodology_document.md) |
 | Literature review | [`docs/literature_review.pdf`](literature_review.pdf) |
 | Analysis outputs behind every number | [`results/`](../results) |
-| Code | [`cascade_shift/`](../cascade_shift) (library), [`scripts/`](../scripts) (experiments) |
+| Code | [`submission/`](../submission): the `cascade_shift` library, the pipeline scripts and the Kaggle notebooks |
 
 *Reference numbers [1]–[9] above follow the final report's reference list.*
