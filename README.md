@@ -32,6 +32,10 @@ The threshold is calibrated on a source query distribution. The project measures
 - **A few labels repair the threshold.** Re-tuning on 25–250 target labels recovers 90% of the recoverable loss; label-free fixes do not, and refitting the probe helps only at moderate shift.
 - **When to pay for labels.** Score-triggered recalibration matches a fixed schedule with a third of the labels on domain shift, but popularity shift barely moves the scores; outcome-aware monitoring and a small scheduled label budget cover that case.
 
+![Routing curves on the source mixture and the pure target](docs/figures/res_fig3_routing_curves.png)
+
+The figure shows the routing curves (cascade accuracy against escalation rate) before shift (dashed) and at full shift (solid). On the shifted data both probes end up close to random routing, which is the gap the rest of the project tries to explain and repair.
+
 ## Measures
 
 - **Normalised Routing Quality (NRQ):** area of the routing curve between random routing (0) and the oracle (1).
