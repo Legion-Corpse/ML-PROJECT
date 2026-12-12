@@ -112,7 +112,7 @@ def prepare_markdown():
     # pandoc renders the title from the YAML block below; the authors go into a table
     body = "\n".join(lines[1:])
     body = body.replace(f"**{SUBTITLE}**\n", "", 1)
-    body = re.sub(r"^Sankalp Arya \(240905578\).*\n", "", body, count=1, flags=re.M)
+    body = re.sub(r"^Sankalp Arya · Aditya.*\n", "", body, count=1, flags=re.M)
     body = re.sub(r"^---\s*$", "", body, flags=re.M)
     yaml = (
         "---\n"
@@ -180,12 +180,12 @@ def set_widths(table, text_width_cm=15.92):
             cell.width = Cm(widths[j])
 
 
-AUTHORS = [("Sankalp Arya", "240905578"), ("Aditya Chetan Thakar", "240905588"),
-           ("Abhyuday Gupta", "240905576"), ("Shaurya Jain", "240905598")]
+AUTHORS = [("Sankalp Arya", "Manipal Institute of Technology"), ("Aditya Chetan Thakar", "Manipal Institute of Technology"),
+           ("Abhyuday Gupta", "Manipal Institute of Technology"), ("Shaurya Jain", "Manipal Institute of Technology")]
 
 
 def add_author_table(doc):
-    """Borderless 2 x 2 author block (name in italics, registration number below) after the subtitle."""
+    """Borderless 2 x 2 author block (name in italics, institution below) after the subtitle."""
     sub = next(p for p in doc.paragraphs if p.style.name == "Subtitle")
     table = doc.add_table(rows=2, cols=2)
     table.alignment = WD_TABLE_ALIGNMENT.CENTER

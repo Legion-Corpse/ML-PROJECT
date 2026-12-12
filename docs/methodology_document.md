@@ -2,7 +2,7 @@
 
 **Methodology**
 
-Sankalp Arya (240905578) · Aditya Chetan Thakar (240905588) · Abhyuday Gupta (240905576) · Shaurya Jain (240905598)
+Sankalp Arya · Aditya Chetan Thakar · Abhyuday Gupta · Shaurya Jain
 
 ---
 
